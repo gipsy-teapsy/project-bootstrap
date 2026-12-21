@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "project-bootstrap",
-  "version": "0.2.1",
+  "version": "0.2.4",
   "description": "Plan, coordinate, and execute durable project work across ChatGPT and Codex.",
   "author": {
     "name": "Gipsy"
@@ -14,7 +14,7 @@
       "interface": {
         "displayName": "Project Bootstrap",
         "shortDescription": "Durable coordination for project work",
-        "longDescription": "Route project setup, coordination, and bounded execution through Manager, Master, and Task roles.",
+        "longDescription": "Plan with Manager, lead technical work with Master, execute bounded work with Task and maintain project knowledge with State. Transfer preserves conversation context.",
         "developerName": "Gipsy",
         "category": "Developer Tools",
         "capabilities": ["Read", "Write"],

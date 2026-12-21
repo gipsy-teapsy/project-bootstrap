@@ -10,15 +10,18 @@ In one confirmed current workspace, a stable canonical policy location is suffic
 $project-bootstrap-task
 
 TASK
+Recipient and route: <designated executor and confirmed delivery route>
+Reply from the first response in <established interaction language>.
 
 Goal:
-<bounded outcome>
+<bounded goal, required procedure or both>
 
 Scope:
-<included resources and explicit exclusions>
+<current operative scope, permitted resources, continuing restrictions and relevant established responsibility>
+Changes and withdrawals: <for an amendment, the changed and withdrawn requirements>
 
 Relevant context:
-<facts required for this task>
+<facts and applicable revision, readiness, parallel work, prerequisites and writer handoff for overlapping resources when relevant>
 
 Authority:
 <permitted actions, resources, environment, and constraints>
@@ -27,7 +30,8 @@ Done when:
 <observable completion and evidence>
 
 Expected evidence:
-<tests, inspection, artifacts, or original-symptom check>
+<required files or sources, access route and findings or checks to return>
+Return to: <designated reviewer or result recipient>
 ```
 
-Add constraints, refresh conditions, or continuity requirements only when task-specific. Put the execution-profile recommendation outside the prompt.
+Reuse this delta for a direct assignment or transferable amendment. Shorten the change description and keep the applicable fields inside the prompt, including any established responsibility affected by the change. Apply Shared Core's Copyable assignments rules.

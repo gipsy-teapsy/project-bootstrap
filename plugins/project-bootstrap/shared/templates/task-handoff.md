@@ -1,8 +1,8 @@
 # Task Handoff
 
-Use only when continuity or durability needs a durable completed cross-role result for Master Review. For short work, return the result in the normal response instead of creating this artifact.
+Use only when continuity or durability needs a durable completed cross-role result for the assigned reviewer. For short work, return the result in the normal response instead of creating this artifact.
 
-Do not label a normal Task response as a Handoff. This template is not a required completion wrapper and does not define a new result artifact type.
+Do not label a normal Task response as a Handoff. This template is not a required completion wrapper and does not define a new result artifact type. For final delivery follow Shared Core's Delivering results rules.
 
 ```text
 HANDOFF
@@ -23,9 +23,9 @@ Evidence:
 <artifact or revision pointers>
 
 Durable knowledge candidates:
-<claims for Master to promote, revise, or reject>
+<findings, reasons and limits for the designated continuity owner to reconcile>
 
-Master request:
+Reviewer request:
 <review or decision needed>
 ```
 

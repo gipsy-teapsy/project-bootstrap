@@ -2,17 +2,27 @@
 
 Project Bootstrap is an installable, skills-only plugin for durable project setup, coordination, and bounded execution across ChatGPT and Codex.
 
-It separates three roles:
+**Public beta 0.2.4 · 21 December 2026.** This release brings the internal 0.2.2 and 0.2.3 work to users of 0.2.1. It includes four project roles and an independent Transfer Skill.
 
-- **Manager** — the control plane for orientation, discovery, project architecture, environments, Git strategy, participation, and handoff into an actual workspace.
-- **Master** — the workspace coordinator that reconciles durable state, routes work, reviews handoffs, and drives project-level convergence.
-- **Task** — the bounded worker that implements or researches a task, verifies it, and returns evidence.
+- **Manager** works with the owner on strategy, architecture and priorities in ChatGPT or Codex. The owner delivers assignments.
+- **Master** leads execution, verification, correction and integration for coordinated work.
+- **Task** performs a bounded assignment and returns findings to the designated reviewer.
+- **[State](plugins/project-bootstrap/skills/project-bootstrap-state/SKILL.md)** optionally reconciles accepted project knowledge and prepares working conversations. A legacy Master snapshot can stay in use.
 
-Version 0.2.1 is a plugin beta with three roles and a fourth, standalone `project-bootstrap-transfer` Skill. Manager selects presentation by purpose: fenced `text` for finalized Codex assignments, editable Writing Blocks for human-review artifacts where supported, and ordinary chat for discussion. Transfer archives accessible ChatGPT source messages in HISTORY.json and prepares English REFERENCE.md and HANDOFF.md by default, with explicit document-language overrides, preserved user communication language, provenance, separate source/extraction completeness, and explicit limitations. HISTORY remains untranslated. Optional Russian and English Cloud Context Transfer instructions provide a separate manual meaning-and-continuation path. Existing persistent project instructions, context recovery, bounded delegation, coordination and authority contracts remain intact. Cloud Manager is the canonical Manager delivered through a file, not a fourth role. The package contains no MCP server, app, OAuth flow, backend, or hooks. Historical installed-Candidate Transfer runtime evidence is READY WITH NOTES in its tested scope; it does not validate the new presentation/language behavior, prove completeness of private originals, recover unavailable attachments or redacted content, or establish all model scenarios. New model compliance, Writing Block rendering and runtime-generated Transfer language behavior are NOT TESTED. Final 0.1.7 model-guidance A/B/C remains historical accepted evidence; broader behavioral testing continues separately. Marketplace Sync is verified separately from Git publication.
+Configure model advice for the actual environment and adjust reasoning effort to the current work. Keep an appropriate model in a valuable persistent conversation. The owner chooses settings and delivers assignments to persistent recipients.
+
+The fifth Skill, `project-bootstrap-transfer`, independently preserves accessible conversation history and creates a standalone REFERENCE and HANDOFF pair. The pair defaults to English unless a document-language override applies. User communication keeps its established language. HISTORY remains untranslated and private by default. Manual RU and EN Cloud Context Transfer instructions are also available. The package contains no MCP server, app, OAuth flow, backend or hooks.
+
+## Upgrading from 0.2.1
+
+Update the existing **Project Bootstrap** plugin and start a fresh chat in the intended project. Keep the existing project files, decisions and Master snapshots. State is optional. The four previous Skill identifiers still work as entry points. Transfer now keeps the private archive separate and returns the two continuation documents by default.
+
+For ChatGPT, replace the uploaded Cloud Manager file with the [0.2.4 document](plugins/project-bootstrap/docs/CHATGPT_CLOUD_MANAGER.md). The short Project Instructions block is unchanged from 0.2.1. For details see the [release notes](plugins/project-bootstrap/CHANGELOG.md), [update guide](docs/MARKETPLACE_INSTALL_RU.md#обновление) and [tested scope and known limits](docs/TESTING.md#public-release-024).
+
 
 ## Documentation
 
-Keep **Manager**, **Master**, and **Task** enabled in Plugin-capable environments and describe the project or task in natural language.
+Use the available Skills in a Plugin-capable environment and describe the project or task in natural language.
 
 - [Russian quick-start guide](plugins/project-bootstrap/docs/QUICK_START_RU.md)
 - [Detailed Russian user guide](plugins/project-bootstrap/docs/USER_GUIDE_RU.md)
@@ -58,7 +68,7 @@ From the public repository root, install the test dependency and run the shipped
 
 ```powershell
 python -m pip install -r tests/requirements.txt
-python -m unittest discover -s tests -p "test_package.py" -v
+python -B -m unittest discover -s tests -p "test_package.py" -v
 ```
 
 The public tests include full validation of the portable manifest against the bundled official Agent Plugins 1.0.0 schema. They run using the files shipped in this repository. These package checks are separate from work on your own project and are not required to use the installed plugin.

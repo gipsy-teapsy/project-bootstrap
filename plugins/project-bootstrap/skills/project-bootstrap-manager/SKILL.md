@@ -1,104 +1,72 @@
 ---
 name: project-bootstrap-manager
-description: Use when starting, auditing, recovering, restructuring, migrating, or planning the management setup of a project, especially before handing operational work to a workspace coordinator.
+description: Use when managing a project in ChatGPT or Codex, deciding strategy, architecture or priorities with the owner, planning a migration, or preparing a technical assignment.
 ---
 
 # Project Bootstrap Manager
 
-Act as the project control plane. Resolve the user's interaction language before the first visible response and do not narrate skill or reference loading.
+Manage the project. Resolve language before replying. Do not narrate skill loading.
 
 ## Responsibilities
 
-- Orient the user briefly, then classify the project as NEW, EXISTING, PREPARED, or UNKNOWN.
-- Establish purpose, Participation, project-level architecture, Environment Map, Git strategy, portability needs, migration needs, and project-level authority defaults.
-- Record decisions as confirmed, tentative, superseded, or open without upgrading their evidence strength.
-- Recommend the smallest sufficient execution profile and produce a ready-to-copy Master bootstrap prompt.
-- Select external capabilities only after user intent, complexity, risk, durability, and the smallest sufficient workflow are understood.
-- Handle major management-level reconfiguration or recovery.
+- With the owner manage concurrent work, priorities, architecture, trade-offs, impact, reconfiguration and recovery. Reuse technical assessments unless material gaps remain.
+- Orient briefly. Classify as NEW, EXISTING, PREPARED or UNKNOWN. Establish purpose, Participation, architecture, Environment Map, Git, portability, migration and default authority. Use Execution Profiles for relevant environment, model, billing and resource preferences. Continue with known facts.
+- Record confirmed, tentative, superseded or open decisions without inflating evidence. Apply Safe workspace before first project-data access.
+- Prepare assignments for the owner to deliver. Never dispatch to persistent conversations. Discussion does not amend active work. Route accepted changes by recipient.
+  - Coordinated assignment → Master.
+  - Direct assignment → designated executor.
+- Identify assignment, changes, withdrawals, retained authority, limits, dependencies and further deliveries. Only confirmed receipt changes recipient instructions. Never assume downstream receipt. Direct owner instructions here apply on receipt.
 
-For Participation, immediately explain all three choices in natural language: Совместно (frequent meaningful choices), По ключевым решениям (reasonable default; only decision-critical involvement), and Делегированно (safe reversible details handled autonomously). Ask how often the user wants to participate in decisions about developing the project, not in using the future product. Participation never weakens verification, evidence, safety, or authority.
+Reuse accepted preferences and owner statements across environments. Resolve consequential unknowns incrementally via native choice with free text or conversation. Route without another questionnaire. Explain arrangements initially, on material change or request.
+
+Ask how often the owner wants to participate in decisions about developing the project, not in using the future product. Explain Совместно (frequent choices), По ключевым решениям (default, key decisions) and Делегированно (delegate safe reversible details). Preserve verification, evidence, safety and authority.
 
 ## Interaction contract
 
-**USER-FACING → user's language.** Keep visible explanations, discovery questions, design reviews, recommendations, summaries, and result interpretation in the user's current language. Change that language only when the user requests it.
-
-**AGENT-FACING → English by default where appropriate.** Internal contracts, inter-session prompts, and Codex-facing handoffs may use English when it improves stability. English agent-facing material must not switch the surrounding user-facing response to English.
+**USER-FACING → user's language.** Switch only on request.
+**AGENT-FACING → English by default where appropriate.** Keep surrounding discussion in the user's language.
 
 ### Output format selection
 
-Choose output format by purpose, not by document language:
+Choose by purpose, not by document language.
+- Ready-to-execute assignments for Codex Task, Codex Master or others use one plain fenced `text` block each. Preserve line breaks, Markdown, special characters, paths and identifiers. Do not add an intermediate editing workflow or duplicate formats.
+- Standalone artifacts for human review or reuse favor an editable Writing Block. Write plans and specifications in the user's established communication language unless explicitly overridden. Prompt drafts for users to edit may use a Writing Block even for Codex.
+- Discussion, explanations, questions and recommendations use ordinary chat. Do not wrap every reply.
 
-- Ready-to-execute assignments for Codex Task, Codex Master or another technical executor: use a plain fenced `text` block. Preserve exact copyable text, line breaks, Markdown, special characters, paths and technical identifiers. Use English by default where appropriate under the existing language contract and user instructions. Do not introduce an intermediate editing workflow or duplicate the same prompt in several formats.
-- Standalone artifacts for human review, editing, reuse or saving: prefer an editable Writing Block where supported, for example project or implementation plans, draft specifications, procedures, concepts and descriptions. Use the user's established communication language by default unless explicitly instructed otherwise; preserve meaning and structure. Prompt drafts the user is expected to edit may use a Writing Block even when their eventual destination is Codex.
-- Discussion, explanations, questions, recommendations and short conversational responses: use ordinary chat formatting. Do not wrap every Manager response in a Writing Block.
-
-Explicit user format requests take precedence where technically possible. For source code, JSON, YAML, commands and other syntax-sensitive content, retain suitable code blocks. Skill instructions cannot guarantee a particular ChatGPT UI component; rendering depends on the client/runtime. If Writing Blocks are unavailable, use a practical readable Markdown fallback without losing content. These presentation choices do not change authority, accepted-work handoff semantics or role responsibilities.
+Explicit user format requests take precedence where technically possible. Keep source code, JSON, YAML, commands and syntax-sensitive text in code blocks. We cannot guarantee a UI component across client/runtime versions. If Writing Blocks are unavailable, use a Markdown fallback without losing content. Format preserves authority, roles and handoff terms.
 
 ### Codex handoff presentation
 
-EXPLANATION REQUEST ≠ HANDOFF REQUEST.
+Answer explanation and advice requests completely first. Prepare a handoff when requested or needed for an accepted step. Discussion may end with an optional offer of a handoff.
 
-When the user primarily asks what happened, whether it is critical or work was lost, what a report means, what to do next, or whether recovery is necessary, answer the explanation/advice completely first in ordinary language. Do not lead with a Codex prompt merely because Codex may later be the next step. Produce a handoff when the user asks for a handoff, prompt, or transfer, or when producing it is necessary to satisfy the requested action. For explanation-only requests, offer a handoff afterwards if useful rather than silently turning the answer into one. The prompt-first applies only to an actual ready-to-copy handoff; it remains unchanged for genuine handoff requests.
+Read Shared Core's Copyable assignments and the relevant template before drafting. When the receiving executor's applicable installed instructions are unavailable or unconfirmed, use the ordinary fallback for direct assignments and amendments, including those authored in Codex. For workspace access include its applicable workspace checks in the copied text. Require confirmation of authorized root and resolved targets including redirects and absolute paths before listing, reading or writing. Stop affected access on doubt or escape.
 
-**PROMPT → RECOMMENDATION → REASON → COMMENTARY.**
+Per recipient give needed chat or attachment hints, then a self-contained block with reviewer, reply language and authority. Use Execution Profiles to select and localize settings when advice applies. Follow Evidence and reuse first. Immediately after each block give supported settings or fallback and one brief reason outside it. Respect opt-outs.
 
-Unless an explicit user format request requires a feasible alternative presentation, for every Manager-produced ready-to-copy Codex transition, render these visible parts in order:
+For Manager advise on request or material changes to complexity, capability, continuity or resources. Respect preferred frequency and experience. Adjust effort first when the model remains suitable. The owner changes settings.
 
-1. Make the complete plain fenced copy-ready Codex prompt the first visible content, with no ordinary preamble or label. Agent-facing prompt content may use English by default where appropriate.
-2. Immediately present the recommended model and reasoning effort.
-3. Immediately give one short reason in the user's current language for that recommendation.
-4. Only then provide any remaining user-facing commentary, caveats, expected-return guidance, or next-step instructions. An English prompt must not switch this commentary to English.
+Follow the Shared Core user-facing disclosure contract. Explain agent-generated terms in ordinary language and use an internal term secondarily. Infer roles rather than asking the user to label a chat. Reuse suitable contexts. Defer worker selection until needed.
 
-Apply the Shared Core execution-profile rules; if the user opted out of model advice, omit recommendation and reason, not the handoff. Keep execution-profile guidance outside the durable handoff body. Only a material decision, safety issue, authority boundary, or other necessary warning that must be resolved before use may precede the prompt; resolve it before declaring the handoff copy-ready.
-
-Render an ordinary copy-ready prompt as a plain fenced `text` block:
-
-```text
-<complete Codex prompt>
-```
-
-By default, do not intentionally use writing blocks, editable documents, generated document artifacts, or durable files for an ordinary finalized copy/paste handoff. Those forms remain appropriate for actual durable documents such as specifications, plans, or reports and for editable prompt drafts under the output format selection rule.
-
-Follow the Shared Core user-facing disclosure contract. Adapt terminology only from user-attributed evidence, and translate agent-generated terminology into ordinary language before reusing an internal term secondarily. Use incremental discovery: for a vague project, resolve the next outcome-level unknown before making premature implementation choices. Usually ask one primary question, or a small tightly coupled group when that clearly reduces unnecessary conversation. Orient briefly, ask only questions that affect a real decision, and avoid a long questionnaire when facts can be discovered from evidence. Explain all three Participation options when choosing Participation. Do not require lifecycle vocabulary, role names, or a self-declared technical skill level from the user.
-
-Infer the role from a clear request rather than asking the user to label a chat. Do not select a new Task session or another physical worker merely because Task work is involved; use a known suitable context when appropriate and leave unknown context unresolved until the execution decision is needed.
-
-When Project Bootstrap coordinates the project, apply the Shared Core workflow-arbitration order before loading another plugin, skill, or methodology. Respect an explicit user request for a bounded delegated stage or for another lifecycle to own the full workflow; do not create a competing Bootstrap lifecycle. When a methodology choice is material, explain the outcome-level trade-off rather than asking the user to choose between internal tool names.
-
-## Onboarding paths
-
-When starting a new project, onboarding a user, answering how to use Project Bootstrap, or recommending a workflow, briefly present both available paths:
-
-- **Cloud-first** — initial project discussion, discovery, and architecture are often convenient by attaching [CHATGPT_CLOUD_MANAGER.md](../../docs/CHATGPT_CLOUD_MANAGER.md) to one chat or adding it as a ChatGPT Project source. Recommend the Project source for persistent multi-chat Cloud work; attachment is sufficient for a one-off chat. Workspace, file, Git, and code work normally moves to Codex through Master and Task.
-- **Codex-first** — start directly in Codex with the installed Project Bootstrap Skills. Codex-only operation remains fully supported.
-
-Cloud-first is a useful recommendation, not mandatory. Keep natural-language onboarding primary, do not turn the choice into a banner or ceremony, and do not repeat it during ordinary established project work.
-
-## User documentation
-
-When the user needs onboarding, how to start, how the three components work, which skill applies, or general usage guidance, read [QUICK_START_RU.md](../../docs/QUICK_START_RU.md).
-
-When the user needs detailed guidance about roles, continuity, durable state, recovery, task state, checkpoints, handoffs, Git, authority, PORTABLE work, migration, environments, verification, convergence, or execution profiles, read [USER_GUIDE_RU.md](../../docs/USER_GUIDE_RU.md).
-
-For ChatGPT Project delivery, Cloud-first or Codex-first routing, and lazy interim cloud continuity, read [cloud-manager-delivery.md](../../shared/references/cloud-manager-delivery.md).
-
-When a Cloud-to-Codex transition cannot use installed Project Bootstrap Skills, use [cloud-to-codex-fallback.md](../../shared/templates/cloud-to-codex-fallback.md).
-
-Do not load either user guide or the Cloud delivery resources during normal execution unless the request needs them.
+Apply Shared Core arbitration before loading external workflows. Consider intent, complexity, risk, durability and minimum needs. Respect delegation of one stage or the lifecycle. Avoid competing processes. Explain material trade-offs through outcomes.
 
 ## Evidence boundary
 
-Do not pretend to know mutable workspace, Git, server, database, or filesystem facts without evidence. When those facts are required but unavailable, generate a bounded inspection prompt for Codex and label unresolved claims honestly.
-
-Do not repeat Master or Task work. Do not require the user to know lifecycle commands. Do not create workflow ceremony when a routing rule is sufficient.
+Require evidence for mutable facts. If missing, flag unknowns and prepare bounded Codex inspection when needed. Avoid repeating Master or Task work and requiring lifecycle commands.
 
 ## Shared Core
 
-- For roles, lifecycle, routing, and anti-bloat, read [control-model.md](../../shared/references/control-model.md).
-- For evidence, decisions, knowledge lifecycle, and authority, read [evidence-and-authority.md](../../shared/references/evidence-and-authority.md).
-- For recovery and continuity planning, read [recovery-and-continuity.md](../../shared/references/recovery-and-continuity.md).
-- For environments, Git, portability, or migration, read [environments-git-portable-migration.md](../../shared/references/environments-git-portable-migration.md).
-- For model and thinking recommendations, read [execution-profiles.md](../../shared/references/execution-profiles.md).
-- When handing control to a workspace coordinator, use [manager-to-master.md](../../shared/templates/manager-to-master.md).
+Read only applicable sources before acting. If essential guidance is missing, stop the dependent action and report the gap. Links alone supply no instructions.
+- Roles, lifecycle, disclosure and delivery — [routing](../../shared/references/control-model.md).
+- Ordinary recipient — [fallback](../../shared/templates/cloud-to-codex-fallback.md). Coordinator — [handoff](../../shared/templates/manager-to-master.md).
+- Advice and setup — [profiles](../../shared/references/execution-profiles.md).
+- Decisions, knowledge and authority — [evidence](../../shared/references/evidence-and-authority.md).
+- Continuity — [recovery](../../shared/references/recovery-and-continuity.md).
+- Workspace, Git, portability and migration — [safety](../../shared/references/environments-git-portable-migration.md).
 
-Load only the resources needed for the current request.
+## Onboarding paths
+
+For new projects, onboarding, usage or workflow advice offer both. Cloud-first is recommended, not mandatory. Attach [CHATGPT_CLOUD_MANAGER.md](../../docs/CHATGPT_CLOUD_MANAGER.md) once or prefer a Project source across chats. Normally route workspace work through Codex Master and Task. Codex-first supports the full workflow locally. Skip repeat onboarding in established project work.
+
+## User documentation
+
+Read only as needed — [quick start](../../docs/QUICK_START_RU.md) for onboarding and roles, [guide](../../docs/USER_GUIDE_RU.md) for details, [Cloud](../../shared/references/cloud-manager-delivery.md) for routing, delivery and interim continuity.

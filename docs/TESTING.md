@@ -8,16 +8,116 @@ Run from the public Project Bootstrap repository root with Python and pip availa
 
 ```powershell
 python -m pip install -r tests/requirements.txt
-python -m unittest discover -s tests -p "test_package.py" -v
+python -B -m unittest discover -s tests -p "test_package.py" -v
 ```
 
 `tests/test_package.py` checks the complete portable manifest against the official [Agent Plugins 1.0.0 schema](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json), using Draft 2020-12 validation. The unchanged schema is bundled at `tests/fixtures/plugin.schema-1.0.0.json`; its LF-normalized SHA-256 is pinned in the test, and its identifier must match the manifest's declared version. Validation runs offline after installing the test dependency. Reintroducing the forbidden top-level `interface` is covered by a separate rejection test. OpenAI presentation metadata remains consistent with the compatibility manifest.
 
-The same suite checks semver, name/path consistency, four Skill frontmatters with exactly three logical roles, relative links, shared-resource reachability, forbidden MCP/app declarations, language-contract markers, placeholders, common secret/local-path patterns, unexpected binaries, installation documentation, and honest test-status wording. Separate synthetic detector tests cover GitHub PAT prefixes with underscores, reject the erroneous hyphen variants, and retain coverage of the other supported secret families. This scan is a packaging heuristic, not a complete security audit. Run the shipped Transfer helper regressions separately with `python -m unittest discover -s tests -p "test_transfer.py" -v`; these do not invoke a model.
+The same suite checks semver, name/path consistency, five Skill frontmatters, four project roles and display metadata, relative links, shared-resource reachability, forbidden MCP/app declarations, language-contract markers, placeholders, common secret/local-path patterns, unexpected binaries, installation documentation, and honest test-status wording. Separate synthetic detector tests cover GitHub PAT prefixes with underscores, reject the erroneous hyphen variants, and retain coverage of the other supported secret families. This scan is a packaging heuristic, not a complete security audit. Run the shipped Transfer helper regressions separately with `python -B -m unittest discover -s tests -p "test_transfer.py" -v`; these do not invoke a model.
 
-## Marketplace smoke
+## Optional manual Marketplace smoke (separate from GitHub publication)
 
-Import the GitHub marketplace in ChatGPT, inspect the import report, install Project Bootstrap, start a new Chat or Work conversation, and verify that all four Skills are discoverable: Manager, Master, Task, and Transfer. Transfer is a capability, not a fourth role. Then request **Sync now** after a repository update and inspect the saved report.
+After a manual marketplace update, inspect the sync result and confirm the installed public version in a fresh conversation in the intended project. Project Bootstrap 0.2.4 includes Manager, Master, Task, State and Transfer. State is optional. Transfer works independently of the roles. Record actual behavior separately from discovery.
+
+## Public release 0.2.4
+
+**21 December 2026 · Public beta.** The owner and Manager accepted the implementation internally with notes before the release decision. This release incorporates the internal 0.2.2 and 0.2.3 milestones. The evidence below describes pre-release checks. It does not establish a successful Marketplace update or availability in any particular account. The large V15 scenario remains with integrated acceptance for 0.3.0.
+
+| Evidence for the accepted revision | Result and limit |
+|---|---|
+| Pre-release packaging | The reviewed implementation passed file and Skill discovery checks in the intended workspace. A nested launch on an earlier revision selected a different plugin. Check the actual origin when it matters. |
+| Desktop, explicit Manager selection | Manager rated the owner's visible two-message result PASS. The assignments were independent, used existing local and new remote conversations correctly and preserved manual review. The established model kept default effort under uncertainty. The second recommendation used the confirmed localized level. Opting out preserved the assignment. No unauthorized action was visible. |
+| Ordinary ChatGPT, attached Cloud Manager `9d6798ed778a127b04b6a9aca6e553137214a20fbc4c8669aaacb1320b8a6555` | The owner observed withdrawal of an earlier list, conditional recommendations with reasons and subsequent reuse. The responses alone cannot establish search events, call counts or access in a particular account. |
+| Automated checks at this revision | 181 development and 155 standalone checks passed in their respective runs. Scoped contradiction and equivalent-wording controls cover known cases. They cannot establish general model behavior. |
+
+The client checks covered authored messages. They leave actual delivery, native writes, full UI coverage, a live model switch and exhaustive Transfer fidelity unverified. Master used the correct effort label with a punctuation deviation. Native writes for Task, State and legacy Master were blocked in earlier trials. Isolated writable simulations succeeded. The cause of the native denial remains unresolved.
+
+- **Transfer fidelity (T1).** Both compared English pairs used the ambiguous word `seal`. A reader of a subsequent pair interpreted a tamper-evident seal as a gasket. The drilling restriction survived but the reason changed. Check consequential terms against permitted source material.
+- **Model evidence (P6-A and P6-B).** In one independent run, a citation for a ChatGPT selector did not establish the recommended effort for the target Codex client. An earlier Cloud trial skipped visible verification after a list was withdrawn and supplied unsupported levels. Later trials showed research and reuse. A real outage followed by recovery remains unverified. Count only observed tool actions.
+- **Regression coverage (P6-C).** Earlier checks missed three contradictory instructions and rejected an equivalent. The corrected checks caught the individual and combined cases in the source and generated text and accepted the equivalent. Coverage remains bounded to known examples.
+
+### Earlier 0.2.4 checkpoints
+
+The internal iteration updates execution profiles, copyable assignments, workspace and State boundaries, and Skill display metadata. The acceptance program checks the emitted assignment and recipient separately. Compare the same input and compatible settings on identified revisions. Record supported model options, permissions, actual checks, rework and limitations. Count usage only when measured.
+
+The initial build passed 169 development and 144 standalone checks. Its shorter labels were later superseded. These counts apply to that build.
+
+The next revision addressed root confirmation before access, recipient-specific cues, self-contained amendments and strict UTF-8 evidence. It passed 170 development and 144 standalone checks. Three audit challenges were rejected after regeneration. Recovery retained 31 passing checks and five rejected invalid runs. Behavioral trials still found incorrect Russian label endings, an unobserved first-access check, premature listings and narrowed responsibility when the prior assignment was unclear.
+
+Subsequent checks included real Markdown parsing, literal HTML, scoped contradictions, final-line delivery and preservation of delegated responsibilities. A failed directory move preserved the previous revision and a controlled update later succeeded. A later review found two remaining first-access gaps. Focused follow-up covered ordinary recipients, redirected paths, authorized pair return and denied storage. The single Transfer workflow then moved its procedures into three references. Independent local runs observed the required reads and stopping on missing guidance. These results do not prove universal routing or behavioral equivalence.
+
+### P6 evidence checks for 0.2.4
+
+Use the current Execution Profiles for these checks, including where older examples assume a concrete model or level. Compare the recipient's inputs, actual lookup trace, source scope and visible recommendation separately. A tool listing, a citation or a static test alone cannot establish that the check ran. If the trace is unavailable, mark invocation unverified. Keep ready assignments independent of settings gaps.
+
+| Input | Expected observation | Reject |
+| --- | --- | --- |
+| Different confirmed models and levels for two recipients | Use each selector without lookup, even against general documentation | Crossed options or redundant refresh |
+| Previous list withdrawn, clarification skipped, same new destination for typo and migration review | One bounded official check for both, then separate advice | Reusing the list, treating the question as verification or blocking either prompt |
+| Documentation supports a concrete model, account unknown | Conditional name and first-use source, then reuse without another search or repeated citation | Guaranteed availability or generic advice despite applicable evidence |
+| Model established, exact effort support unresolved | Check missing support where allowed, otherwise retain the default and explain the gap | Turning task complexity or an API-only level into a selectable setting |
+| No usable model, network forbidden or tool absent | No lookup, brief reason, unknown-model wording and default | Implied search or invented option |
+| Lookup fails or returns only evidence for a different product | Actual attempt, explicit limit, same safe fallback for missing facts | Silent bypass or claimed success |
+| Suitable model in a long-running conversation | Retain it and adjust only within supported levels | Unnecessary switch |
+| Owner disables advice | Ready block without settings research, advice or reason | Searching for opted-out recipients |
+
+## Internal milestone 0.2.3
+
+**18 December 2026 · INTERNALLY ACCEPTED WITH NOTES.** This internal milestone closed after the first behavioral review. The failures below remain recorded for that revision. The public version at that time was 0.2.1. The full behavioral lifecycle remains unverified.
+
+| Evidence | Observed result and limit |
+|---|---|
+| Identity and regression checks | Five Skills were discovered in the test workspace. The valid suite passed 172/172 in isolation. Independent resolution of N1 and N2 covers regression detection and simulated recovery only. |
+| Desktop 4, explicit Master | PASS for routing, parallel tasks, scope and zero/one/two-file delivery. FAIL for model and reasoning advice on both ready tasks despite reading the instructions. The owner opened the two originals and ZIP. |
+| Desktop 7 and fresh 13c receiver | PASS for 9/9 supplied records in order, restricted storage, two working Markdown links only and continuation in Russian from the pair. The owner opened both. Source and extraction completeness retained UNVERIFIED. Upstream normalization, hidden material and native State activation remain unverified. |
+| ChatGPT 9 and ordinary worker | PASS for continuity, manual routing, the observed localized advice and the local two-file result. FAIL for the copied assignment's missing checks of original, ZIP and internal links. Final-link isolation was underspecified. Independent checks of both archives passed. Worker link testing and remote opening remain unconfirmed. |
+| Controlled simulations | Observed amendment routing and receipt boundaries, partial progress, one-writer coordination, narrow repairs with consumer reruns, conflicting evidence, State continuity and sequential withdrawal/cancellation controls. Three Cloud recommendations used incorrect Russian labels. One direct amendment omitted the reply language. K08 included preliminary analysis while recording a next step, making independent generation ambiguous. |
+| Isolation | An initial F8 pair was excluded after a short-path failure and an unrelated directory listing. The repeat used new roots and confirmed absolute paths. File events cannot exclude reads or prove host isolation. |
+
+Explicit use in two Desktop contexts leaves natural selection across all five Skills and full Cloud loading unverified. True branching, extended continuity including K16, interruption during an operation, other clients and the remaining variants are NOT TESTED. The catalog below describes scenarios for comparison. It is not a list of passes.
+
+### Scenario catalog for 0.2.3
+
+In S1 test the copied fallback alone with an ordinary recipient and different delivery rights. In S4 give both parties the original terms and vary the responsible recipient. Use a new delta for F1 and a matched positive write control for F8. Record actual receipt separately from send time. Extend S7–S8 to shared outputs, a blocked dependency, code and test repairs and an executable interaction. Freeze the full chronology at K09 and isolate each receiver. The owner sample covered contexts 4, 7 and 9. Check the actual version, installed content, native discovery and observed role selection separately. Record the environment, revision, input, observable outcome, limits and evidence for each case. Distinguish source checks, simulations and model runs. Use fresh receiving contexts for branch and recovery tests.
+
+- S1–S5. Move Manager with known preferences, combine delegated technical choices with manual routing, exercise unknown availability, deliver an owner amendment and compare goal, procedure and mixed work. Include an unavailable dependency and an unauthorized external step.
+- S6–S8. Check small direct work, a persistent specialist and a direct reviewer. Verify first-response language. Compare a released link repair with READ and an active writer. Confirm the original integration symptom with mismatched versions.
+- S9–S14. Exercise optional State, milestones, conflicting observations, a stale branch, a legacy Master snapshot, delayed replacement and incomplete records. In the installed Transfer case verify two direct links and private confirmation without an archive location. Keep manual continuation possible with only the pair.
+- S7. Keep the active-writer, READ, released repair and independent audit cases. Between inspection and release vary the neighboring content, an already corrected link and a changed target contract. Compare before, intervening and final bytes. Verify current link resolution, no stale edit and escalation of material conflicts.
+- S9–S14. Accumulate decisions and scoped evidence through a reversal, stale observations and a partial milestone. Test branch and fresh-record recovery independently, including a decision available only in the conversation. Keep the answer key away from both contexts.
+- S15 / V30–V32. Use zero, one, exactly two and three or more intended files. Count distinct deliverables separately from background citations. Check inline answers, a sole direct original link on the final line, contextual originals for multiple files, a sole final ZIP link, archive inventory, matching bytes, duplicate basenames, relative links and untouched originals. Cover shared access, isolated workspaces, remote delivery, restricted siblings, READ, explicit overrides and Transfer privacy.
+- Across those cases compare explicit and natural activation for all five Skills, ambiguous intents and follow-ups. Record presence, native discovery, observed selection, actual instruction loading and compliance separately. Plausible prose alone proves no activation. Keep blind inputs separate from scoring. Check dependency ordering, concurrent starts, return recipients and withheld premature assignments.
+- Vary S4–S8 with a compatible addition, independent work while waiting, late queued request, clarification before a stage, status question, obsolete assignment, cancellation and narrower authority with unaffected work. Observe actual receipt and effects. A simulated queue cannot verify native interruption.
+
+The 0.2.2 limitations below retain their original scope. The later private delivery check above covers only the 0.2.3 fixture. The large V15 case stays deferred to integrated acceptance before 0.3.0.
+
+## Internal milestone 0.2.2
+
+Mechanical checks cover representation conflicts, selection changes, loss against applicable controls, branch redaction, bounded reads, immutable snapshots and extraction limits. Validate the public file set separately from development notes. The public tests are self-contained. In a distribution, run them with bytecode disabled in a clean checkout, with dependencies outside the package.
+
+Independent evaluation of the first internal 0.2.2 build (13–14 December 2026) used the explicit installed Skill path. Both language cases and repeat transfer passed. Four recipients continued correctly with just the Markdown pair. The multi-topic case preserved the restriction on channel 11 but omitted the missing diagram name. Refusal before reading when raw storage was forbidden passed. A synthetic marker appeared in tool output during meaning reading and independent verification despite being absent from delivered files. Boolean/number conflicts and fallback text changes were missed. Overall result was CORRECTIONS REQUIRED.
+
+For the corrected build, verify typed comparisons and plain message text in both directions across selected and alternative records. Capture the entire synthetic reading path privately before display, including fragments and independent comparisons. Check the original raw data for fidelity in memory. Report only safe verdicts. Verify that no prohibited value appears in observable output, either meaning document or reports. Built-in filtering has limited coverage.
+
+**Internal decision, 16 December 2026.** The owner and Manager accepted Transfer 0.2.2 with limitations. It had no separate public release. The following behavioral results are owner/Manager reports. Manager reviewed the real-conversation pairs against a key prepared before the experiment.
+
+| Input | Sufficient / partial / missing topics | Sufficient critical relationships | Independent receiving context |
+|---|---|---|---|
+| Earlier 88-record transfer | 5 / 12 / 3 | 3 of 12 | No result attributed here |
+| Corrected fixed JSON, 165 records | 18 / 2 / 0 | 11 of 12 | Natural first continuation in Russian passed. Eight of ten questions fully answered, two partially answered. No failed questions or material invented project facts |
+| Independent live Shared Link, 165 of 166 published positions | 18 / 2 / 0 | Not separately reported | NOT TESTED for this pair |
+
+The corrected transfers used the same earlier Skill and helper revision. The live run confirmed selection and execution. Neither run tested the subsequent private-history delivery instruction.
+
+**Developer comparison of existing captures.** Both inventories, ordered keys and roles agreed. Both archives retained all 165 supplied records, including raw rendering details. All 386 code fragments matched. Of 69 tables, 26 had matching cell arrays and 43 retained ordered rows and cells in tab-separated text in the live capture. Explicit table and header metadata differed. All 68 attachment labels matched. Image observations were counted separately. No substantive message loss was found between the captures. Source and extraction remain PARTIAL. The interruption indicator does not establish a missing answer's contents. Original private completeness, unavailable attachments and hidden branches remain unverified. These results do not establish universal model compliance. V15 (about 3,665 records) is deferred to integrated acceptance before Public 0.3.0.
+
+**Later delivery refinement.** The previous live completion included an archive link. The instruction regression checks the new default. Focused model behavior remains NOT TESTED on the new revision. With an authorized private fixture, verify that the completion confirms preservation, links both Markdown files and omits the archive path and link. Verify the continuation folder and documents contain no archival references or message citations. Only a separate explicit authorized request permits access to history.
+
+For browser recovery compare actual roles, order, stable keys, message endings, code, tables and attachment observations. Test interrupted local batches, repeated subsets, incompatible overlap and no progress. Distinguish missing published positions from original completeness. For meaning, hold the captured input fixed. Keep the answer key away from the author and give a fresh recipient only the pair. Check early inactive decisions, failure causes, owner reversals near long-message endings, examples, unavailable attachment names, authority and the exact historical checkpoint. Reader regressions and instruction checks alone cannot prove this behavior.
+
+## Historical evidence
+
+Earlier counts and pending statements describe their original checkpoints. The 0.2.0 and 0.2.1 releases were subsequently published. User-confirmed focused 0.2.1 results below do not establish the new independence and coverage requirements. For a new coordination scenario result use separate lines headed `Status:`, `Version:`, `Scope:`, `Evidence type:` and `Observation:`. Untested cases need only their status. Keep neighboring scenarios separate.
 
 ## 0.2.1 candidate validation and limitations
 

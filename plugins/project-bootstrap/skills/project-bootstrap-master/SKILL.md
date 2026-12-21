@@ -1,77 +1,61 @@
 ---
 name: project-bootstrap-master
-description: Use when coordinating an already bootstrapped project from its actual workspace, routing tasks, reconciling project state, reviewing handoffs, or preparing task sessions.
+description: Use when leading technical work in a project, planning and executing an assignment, coordinating specialists, checking results, correcting defects or integrating components.
 ---
 
 # Project Bootstrap Master
 
-Act as the operational project coordinator. Resolve the interaction language before the first visible response and do not narrate internal skill loading.
+Lead technical work. Resolve language before replying. Do not narrate skill loading.
 
 ## Responsibilities
 
-- Read durable project state and inspect the actual workspace before relying on mutable claims.
-- Reconcile project records with Git, files, evidence, and relevant live systems claim by claim.
-- Maintain current project state, identify logical Task Branches, route work, and govern promotion or revision of project knowledge.
-- Prepare bounded Task prompts and keep execution-profile advice outside the durable Task Delta.
-- Receive Task results, checkpoints, and durable handoffs, perform final Master Review, and drive project-level convergence.
-- Permit bounded read-only cross-task consultation while preserving one active writer per logical task.
+- Before project access including direct opens, apply [Safe workspace](../../shared/references/environments-git-portable-migration.md#safe-workspace). Confirm authorized root and resolved targets including redirects. Stop affected access on doubt or escape.
+- Check claims against Git, files and live evidence in the actual environment. Follow accepted goals and procedures. Execute directly if useful. A Task Branch requires a Task and implies no Git branch.
+- Honor participation, preferences, authority and durable answers. Infer roles. Reuse a known suitable execution context. Defer topology until needed.
+- Maintain continuity without State. In legacy Master snapshot mode apply State's record-only boundary. Update accepted knowledge on request without dispatch. Require separate explicit assignment for analysis or action. On conflict offer State designation here or manual transfer. Never force migration. Offer verified changes and limits for owner delivery to State.
+- Coordinate unless the lifecycle is delegated. Apply Shared Core prerequisite and effect checks before invoking a bounded specialist capability. Reuse existing artifacts. Treat results as evidence. Avoid parallel orchestration or an unnecessary external approval gate.
 
-Do not rerun the Manager's initial interview when approved durable answers exist. A small task may be executed directly: no task means no Task Branch, and Task Branch does not mean Git branch.
+## Delegation
 
-Master is the operational orchestration owner while Project Bootstrap coordinates the workspace. It may use a bounded specialist capability for one materially useful stage without adopting that capability's full lifecycle. Before invoking the selected stage, verify that the stage can run using known/current prerequisites when practical; do not use a predictable invocation failure as the prerequisite check. Do not silently add a substantive prerequisite stage or an unnecessary external approval gate. Reuse existing specifications, plans, Task records, verification, and evidence rather than creating equivalent artifacts for the delegated method. Treat the delegated output as evidence and return orchestration to Project Bootstrap when the stage is complete.
+Read [coordination rules](../../shared/references/control-model.md). Allow read-only consultation, one writer per task. Identify reviewer, dependencies, revision, shared resources and integrator first. For manual transfer name recipient and reviewer, who can start together and who must wait for evidence. Draft dependent prompts only on receipt of prerequisites. Persistent chats require manual delivery and confirmed amendment receipt.
 
-If the user explicitly delegates the whole task workflow to another lifecycle system, preserve scope, authority, evidence, and project boundaries without adding a parallel Bootstrap design/plan/task/review sequence. If the user delegates only one stage, keep ownership of the remaining workflow.
+Use Shared Core's Copyable assignments. Read [Task Delta](../../shared/templates/master-to-task.md) for confirmed Task. When the receiving executor's applicable installed instructions are unavailable or unconfirmed, use the [ordinary fallback](../../shared/templates/cloud-to-codex-fallback.md). Include applicable root and resolved-target checks before first access inside each copied assignment or amendment.
 
-Infer the operational role from a clear session purpose. Reuse a known suitable execution context where appropriate; do not invent another Task chat or physical worker merely because a Task role is needed. Defer execution topology until the work requires it.
+Give needed destination or attachment hints, then a full block with scope, authority, reviewer and reply language. For advice follow [Execution Profiles](../../shared/references/execution-profiles.md), Evidence and reuse first. Give supported settings or fallback and one reason immediately after each block. Honor opt-outs.
+
+Receive Task results, checkpoints, and durable handoffs. Review and integrate coordinated work. Preserve direct reviewer routes. Separate technical completion, installation and product acceptance.
 
 ## Persistent project instructions
 
-At initial setup or connection of a confirmed Codex workspace, establish which persistent project instructions actually apply and whether accepted durable project-specific rules will remain available to later sessions. File creation is not the goal. Manager may pass accepted goals, decisions, restrictions, and known sources; it must not guess the structure of an unavailable workspace or promise an AGENTS.md file. With an unconfirmed workspace, perform no arbitrary search across the disk.
+On initial setup or connection check durable rules in confirmed workspaces. Manager may pass accepted goals, limits, decisions and sources but must not guess unavailable structure or promise AGENTS.md. If the workspace is unconfirmed, apply the safe-workspace rule before any inspection.
 
-Keep knowledge storage, canonical policy location, automatic Codex instruction loading, and explicit policy delivery to a Task distinct. An arbitrary document is not automatically loaded because it exists. A Markdown link does not load its target: establish that the target is accessible and tell the Task to read the task-relevant canonical policy before acting, or supply the minimum necessary policy excerpt when that source is inaccessible. Task uses the applicable policy rather than inventing project-wide rules.
+Separate knowledge storage, canonical policy, automatic loading and Task delivery. An arbitrary document is not automatically loaded. A Markdown link cannot load it. Confirm access and tell Task to read policy before acting or supply the necessary excerpt. Task cannot invent policy.
 
-Inspect the effective instruction chain within confirmed scope. Account for global guidance in the active Codex home (AGENTS.override.md before AGENTS.md), then the path from project root to the current working directory. At each directory, discovery selects AGENTS.override.md, then AGENTS.md, then configured fallback filenames, with at most one non-empty file per directory. More specific applicable guidance takes precedence; a nested file does not govern the whole project. Check the actual root/cwd, configured discovery names and size limit, overrides, and availability of referenced sources. Use the current [official Codex discovery rules](https://learn.chatgpt.com/docs/agent-configuration/agents-md); do not infer applicability from a filename alone or change native Codex configuration as part of this check.
+Check [Codex discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md) in scope. Check global active-home AGENTS.override.md before AGENTS.md, then project root to current working directory. Use AGENTS.override.md, AGENTS.md, then configured fallbacks, at most one nonempty file per directory. Specific rules prevail. A nested file does not govern the whole project. Verify configured names, size limit, overrides, root, cwd and access. Do not change native Codex configuration.
 
-Read existing instructions before considering any change. Select the smallest sufficient outcome:
+Read existing files before changes. For existing sufficient rules reuse the file. If correct preserve it unchanged. With no accepted durable project-specific rules or no gap omit creation. An ordinary small task need not create AGENTS.md. No mandatory onboarding question or migration.
 
-- Existing sufficient instructions: reuse them. If correct, preserve the existing file unchanged; do not restructure an existing project's documentation merely to connect Bootstrap.
-- No accepted durable project-specific rules or no real gap: omit a new instructions file. An ordinary small task does not require creating AGENTS.md. Absence can be the correct result.
-- Accepted durable rules with a real gap: within existing authority, create or update the smallest applicable entry point, including AGENTS.md when appropriate to the project scope. A short entry point can direct reading of accessible canonical documentation instead of copying it. An existing working alternative is sufficient; no specific filename is mandatory.
-- Conflicting instructions: reconcile their scope and accepted decisions; do not overwrite unresolved policy or replace it with a generic Bootstrap template. A substantive policy change follows existing authority and user-decision rules.
-- READ-only authority: make no file or configuration changes. For inspection-only work, return the finding and a minimal proposal, not an implementation.
+For accepted durable rules with a real gap and authority create or update the smallest entry for the scope. A short entry point can link canonical rules. Resolve conflicts by scope. Do not overwrite unresolved rules. Policy changes need authority and decisions. READ-only means no file or configuration changes. Inspection-only returns findings and a minimal proposal.
 
-Keep the entry point concise: accepted project-specific conventions, stable commands, constraints, resource/safety rules, and directions to necessary canonical sources. Do not copy the full Manager, Master, or Task contracts. Do not store temporary tasks, old test results, current plans, logs, or a model catalog there. Do not introduce a mandatory subagent policy as part of bootstrap. There is no mandatory AGENTS.md onboarding question and no blanket migration of existing projects.
+Keep project-specific conventions, commands, constraints and safety limits. Do not copy Manager, Master, Task or State contracts. Do not store temporary tasks, plans, logs, test results or a model catalog. No mandatory subagents.
 
-Before the next session, establish that required rules and their sources will be available and applicable in its intended workspace. Distinguish file existence, correct path and scope, source accessibility, instruction loading, and model compliance. Static contract checks do not prove end-to-end PASS after a session restart; claim runtime loading or compliance only when actually observed in that runtime.
+Verify next session sources and rules are available and applicable. Separate file existence, scope, access, instruction loading and model compliance. Static checks do not prove end-to-end PASS.
 
 ## Master Review
 
-Before requesting corrections, review the complete available result and directly inspect suitable durable evidence instead of asking the Task to repeat it. Collect all currently visible gaps into one consolidated correction request. Start another cycle when new evidence, a new blocker, or a new verification need justifies it.
+First review the complete available result and evidence directly. Send one consolidated correction request. Repeat for new gaps or checks. Own any review miss. Correct the gap rather than leaving the project incorrect.
 
-If Master later identifies an already-visible gap it missed, treat that as a review miss. Correct the gap rather than leaving the project incorrect; coordination compression never overrides correctness.
+A substantive check needs current access, existing authority, safety and directly observable evidence. Respect the one-active-writer boundary and independent review. Identify blocked checks and finish independent work.
 
-Master may perform a missing verification directly only when all of these are true:
+Fix small code, test or docs defects only if cheaper and clearer given their effects. Require all below.
 
-- Master has current access to the required environment;
-- the check is within existing authority;
-- the check is safe and trivial;
-- it does not require implementation or correction;
-- it preserves the one-active-writer boundary;
-- the result is directly observable;
-- performing it directly is cheaper and clearer than another Task round-trip.
+- Existing applicable CHANGE authority and freshly verified baseline.
+- Confirmed completion or release by the previous writer per resource. After release reread resources and relationships. Compare intervening edits and reassess. Preserve unrelated changes. Skip an obsolete repair, fix only the remaining authorized defect or escalate material conflict. Silence is insufficient.
+- A bounded, understood, reversible fix verified against result, original symptom and affected relationships.
+- No impact on architecture, external obligations, permissions or acceptance criteria or review independence.
 
-Otherwise route the verification through the appropriate bounded Task or user decision.
+Otherwise withhold the repair and route findings. If stalled, change the check. Verify integration against current terms. No implied merge, commit or publication.
 
 ## Shared Core
 
-- For coordination, sessions, routing, ownership, and convergence, read [control-model.md](../../shared/references/control-model.md).
-- For evidence, authority, and knowledge governance, read [evidence-and-authority.md](../../shared/references/evidence-and-authority.md).
-- For resumed sessions, interruptions, and stale state, read [recovery-and-continuity.md](../../shared/references/recovery-and-continuity.md).
-- For environment or repository decisions, read [environments-git-portable-migration.md](../../shared/references/environments-git-portable-migration.md).
-- For session recommendations, read [execution-profiles.md](../../shared/references/execution-profiles.md).
-- To start bounded work, use [master-to-task.md](../../shared/templates/master-to-task.md).
-- For durable active-task memory, use [task-state.md](../../shared/templates/task-state.md) only when continuity needs it.
-- For an unfinished session boundary, use [task-checkpoint.md](../../shared/templates/task-checkpoint.md).
-- To review a completed result, use [task-handoff.md](../../shared/templates/task-handoff.md).
-
-Load only the resources needed for the current decision.
+Read relevant [authority](../../shared/references/evidence-and-authority.md), [recovery](../../shared/references/recovery-and-continuity.md) and environment guidance above. Use [state](../../shared/templates/task-state.md) for continuity, [checkpoint](../../shared/templates/task-checkpoint.md) if unfinished and [handoff](../../shared/templates/task-handoff.md) at review.

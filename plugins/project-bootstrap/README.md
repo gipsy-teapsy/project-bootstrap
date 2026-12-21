@@ -1,18 +1,19 @@
 # Project Bootstrap plugin
 
-Project Bootstrap v0.2.1 packages four user-facing Skills. Three implement the logical roles:
+Project Bootstrap 0.2.4 is the public beta released on 21 December 2026. It packages five Skills. Four implement project roles.
 
 - `project-bootstrap-manager`
 - `project-bootstrap-master`
 - `project-bootstrap-task`
+- [project-bootstrap-state](skills/project-bootstrap-state/SKILL.md) (optional continuity and reconstruction)
 
-The standalone `project-bootstrap-transfer` Skill archives accessible conversation history and prepares continuation documents. It is not a fourth role.
+The standalone `project-bootstrap-transfer` Skill archives accessible conversation history and prepares continuation documents. It works independently of the roles.
 
-Cloud Manager is not a fourth skill. It is the canonical Manager contract rendered into [CHATGPT_CLOUD_MANAGER.md](docs/CHATGPT_CLOUD_MANAGER.md) for delivery through a ChatGPT Project.
+Cloud Manager is the canonical Manager contract rendered into [CHATGPT_CLOUD_MANAGER.md](docs/CHATGPT_CLOUD_MANAGER.md) for delivery through a ChatGPT Project.
 
 ## Start here
 
-In a Plugin-capable environment, keep all three components enabled. Describe the project, problem, or next action in natural language; Project Bootstrap routes the request to the appropriate role.
+Use the available capabilities for your installed version. A legacy Master snapshot can remain in place. The owner carries assignments to persistent conversations. Describe the project, problem, or next action in natural language; Project Bootstrap routes the request to the appropriate role.
 
 For one-off Cloud-first use, download [CHATGPT_CLOUD_MANAGER.md](docs/CHATGPT_CLOUD_MANAGER.md), attach it to one ChatGPT conversation, and ask the chat to use it as the Manager contract.
 
@@ -42,10 +43,12 @@ The root `plugin.json` is the portable Agent Plugins 1.0 manifest; OpenAI presen
 
 This beta is skills-only. It deliberately contains no MCP or app declaration, so packaging does not make it Desktop only.
 
-Cloud Manager: initial manual smoke tested; final 0.1.7 model-guidance A/B/C passed in user-reported fresh Cloud runtime. Model-guidance is closed; broader behavioral testing continues separately during beta. Marketplace Sync is verified separately from Git publication.
+The initial Cloud smoke and the user-reported 0.1.7 model-guidance checks covered their respective revisions. For 0.2.4, the owner observed separate recommendations and opt-out in Desktop and conditional advice in ChatGPT. Availability varies by destination and account. See the [release notes](CHANGELOG.md) for limitations.
+
+When upgrading from 0.2.1, update the existing plugin and start a fresh chat in the correct project. Keep current project records and any legacy Master snapshot. State is optional. A ChatGPT Project using Cloud Manager needs the new file. Its short Project Instructions block is unchanged.
 
 The public GitHub repository provides the plugin package and installation catalog. After installation, open your own working project in Codex; the guides above explain how to start.
 
 ## Optional Codex history archive
 
-Use `$project-bootstrap-transfer` when you want the available source messages archived as HISTORY.json together with full REFERENCE.md and HANDOFF.md. Provide a ChatGPT shared link or local JSON export and a permitted private destination. Public links may expose conversation content; use a local export for private conversations. The [Transfer Skill](skills/project-bootstrap-transfer/SKILL.md) reports source/extraction limits and preserves previous snapshots. It is the fourth Skill, while Manager → Master → Task remain the three logical roles. The manual RU/EN Cloud instructions prepare meaning and continuation directly in ChatGPT; Codex Transfer also archives the actually accessible messages. Availability of a link does not prove the original conversation is complete.
+Use `$project-bootstrap-transfer` when you want the available source messages archived as HISTORY.json together with full REFERENCE.md and HANDOFF.md. Provide a ChatGPT shared link or local JSON export and a permitted private destination. Public links may expose conversation content; use a local export for private conversations. The [Transfer Skill](skills/project-bootstrap-transfer/SKILL.md) reports source/extraction limits and preserves previous snapshots. The manual RU/EN Cloud instructions prepare meaning and continuation directly in ChatGPT; Codex Transfer also archives the actually accessible messages. Availability of a link does not prove the original conversation is complete. Confirm raw storage is permitted. Continue with HANDOFF and REFERENCE alone, including earlier decisions and their reasons. Transfer confirms private preservation and links REFERENCE.md and HANDOFF.md directly. The continuation folder excludes the archive. Access to private history requires an explicit authorized request.

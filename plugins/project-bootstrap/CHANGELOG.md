@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.4 — 2026-12-21
+
+This public beta includes the changes from the internal 0.2.2 and 0.2.3 milestones below. Users can update directly from 0.2.1 without migrating projects, rewriting snapshots or changing existing Skill identifiers. Replace the Cloud Manager file if you use it in ChatGPT. The short Project Instructions block is unchanged.
+
+### Changes in 0.2.4
+
+- Set project resource preferences with optional overrides. Base recommendations on the destination's evidenced models, supported effort and the work to be verified.
+- Keep an appropriate model in valuable persistent conversations and handle material migrations with existing continuity records. Give each ready recipient individual advice outside the copyable assignment.
+- Keep reply language, authority and established responsibilities in transferable amendments. Clarify the workspace check before first project-data access and keep record-only State and legacy Master behavior.
+- Put the direct original link for one deliverable or the verified ZIP link for several on the final line. Keep contextual original links for multiple files and verify portable navigation.
+- Use Project Bootstrap display names for all five Skills. Client presentation may vary.
+- Keep a single full Transfer workflow. Load the extraction and reconstruction procedures before their respective steps and use the browser guide only for bounded recovery. A request to return an existing pair stays limited to the authorized documents.
+- Reuse destination-specific model evidence, discard withdrawn choices and keep assignments usable when settings cannot be confirmed.
+
+### Known limits
+
+A successive Transfer preserved a restriction but changed the reason by interpreting a tamper-evident seal as a gasket. Check ambiguous technical terms across languages. Verify effort against the intended product and account. Recovery after an actual lookup outage remains unverified. Earlier native writes were blocked in the tested environment. Model behavior, permissions and UI rendering depend on the client.
+
+### 0.2.3 — internal milestone included in 0.2.4
+
+- Add optional State for accepted project knowledge and recovery. Preserve legacy Master snapshots and direct specialist assignments.
+- Separate project decisions, technical review and bounded execution. Clarify manual handoffs, substantive checks, limited repairs, resource ownership and responses to follow-ups as received.
+- Use contextual links plus a verified ZIP for portable deliveries of multiple files. Clarify manual start order, check repair eligibility again after writer release, correct the unknown-capability fallback and align Cloud and manual Transfer instructions with private history handling. The 0.2.2 extractor is unchanged.
+- Address accepted amendments to the responsible coordinator or direct executor. Include applicable delivery terms in ordinary handoffs and clarify native selection limits. Internal iteration accepted with notes on 18 December 2026. The public version at that checkpoint was 0.2.1.
+
+### 0.2.2 — internal milestone included in 0.2.4
+
+- Make REFERENCE and HANDOFF usable on their own. Reconstruct decisions and reasons across active and inactive topics, check coverage and keep archival citations private.
+- Check alternate representations, branch redactions and same-lineage controls. Read long records in fragments and inspect additional branches separately. Clarify raw-data permissions and archive limitations.
+- Align manual Cloud transfer guidance and distinguish distribution checks from local development material. Four first-build recipients continued using the document pairs alone.
+- Distinguish JSON booleans from numbers, compare fallback text across branches, filter identified sensitive values before displaying history and retain useful names of unavailable attachments.
+- Check rendered Shared Link bodies after navigation and resume compatible private captures with verified overlap. Report missing positions and retain separate media occurrences. Add filtered text-only reading and check decision history, practical examples and the last owner corrections across topics.
+- Keep the private archive outside the continuation folder. Confirm preservation and link only the two Markdown files by default. Access to history requires an explicit authorized request.
+- Internally accepted with limitations. The owner and Manager accepted the earlier corrected revision on a fixed input and a live Shared Link, each covering 165 of 166 published positions. The subsequent completion-message change has separate verification scope.
+
 ## 0.2.1 — 2026-10-14
 
 - Select Cloud Manager output format by purpose: plain fenced `text` blocks for finalized Codex assignments, editable Writing Blocks for human-review documents and prompt drafts where supported, and ordinary chat for discussion. Preserve explicit format requests, syntax-sensitive content and readable fallbacks; actual UI rendering depends on the client/runtime.

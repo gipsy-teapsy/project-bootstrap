@@ -2,7 +2,9 @@
 
 ## Safe workspace
 
-Before recursive inspection: resolve the intended workspace, enter it explicitly, verify the current root, and only then recurse. If the workspace cannot be confirmed, fail closed. Never scan a drive, home directory, or parent tree merely because a shell opened there.
+Establish the authorized workspace root from the assignment or verified context independently of the path being checked. Resolve the requested location against that boundary. Where applicable enter the intended workspace explicitly. Confirm the resolved location before the first project-data access, including listing, a direct open of a named file and writing. Read the received assignment or explicitly authorized instruction resources through their known access route. Loading them does not authorize inspecting the data root. A file supplied directly in the conversation can be used within its grant. A workspace path naming an attachment still requires this check. Reuse an established boundary while its resolved location and authority remain current. Open relative files only from the confirmed root. Evaluate redirects and `..` by their actual resolved destination. Confirm the applicable boundary for a separately authorized target.
+
+If the path is invalid, unavailable or resolves outside the authorized boundary, stop dependent operations. Use a known authorized path only when it can be verified without inspecting neighboring directories. Otherwise ask for the corrected path. Never inspect the starting directory, drive, home or parent tree to guess the project. Finish independent authorized work.
 
 ## Environment Map
 
@@ -14,7 +16,7 @@ Complexity controls workflow depth. Participation controls user involvement. Aut
 
 Local Git, a remote provider, a connector, and host authentication are different states. Keep READ, CHANGE, COMMIT, PUBLISH, and INTEGRATE separate. Do not infer one from another or expose credentials.
 
-Task Branch does not mean Git branch. Create a branch or worktree only when isolation is needed.
+Task Branch does not mean Git branch. Updating State or branching a conversation creates no Git objects and grants no Git authority. Create a branch or worktree only when isolation is needed.
 
 ## PORTABLE
 

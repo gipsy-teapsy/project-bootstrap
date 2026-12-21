@@ -1,4 +1,5 @@
 import hashlib
+import tempfile
 import json
 import re
 import struct
@@ -16,8 +17,10 @@ ROLE_SKILLS = (
     "project-bootstrap-manager",
     "project-bootstrap-master",
     "project-bootstrap-task",
+    "project-bootstrap-state",
 )
 SKILLS = ROLE_SKILLS + ("project-bootstrap-transfer",)
+TRANSFER_PROCEDURES = ('browser.md', 'extraction.md', 'reconstruction.md')
 SHARED_REFERENCES = (
     "cloud-manager-delivery.md",
     "control-model.md",
@@ -83,13 +86,92 @@ def parse_frontmatter(path: Path):
     return fields, text
 
 
+def public_paths():
+    # Standalone distribution inventory. Development also checks it against the release allowlist.
+    prefix = "plugins/project-bootstrap/"
+    plugin = {"plugin.json", ".codex-plugin/plugin.json", "README.md", "CHANGELOG.md",
+              "skills/project-bootstrap-transfer/scripts/extract_history.py"}
+    plugin.update("skills/project-bootstrap-transfer/references/" + name for name in TRANSFER_PROCEDURES)
+    plugin.update("assets/" + name for name in BRAND_ASSETS)
+    plugin.update("shared/references/" + name for name in SHARED_REFERENCES)
+    plugin.update("shared/templates/" + name for name in SHARED_TEMPLATES)
+    plugin.update("skills/" + name + "/SKILL.md" for name in SKILLS)
+    plugin.update("skills/" + name + "/agents/openai.yaml" for name in SKILLS)
+    plugin.update("docs/" + name for name in (
+        "CHATGPT_CLOUD_MANAGER.md", "CHATGPT_CONTEXT_TRANSFER_EN.md",
+        "CHATGPT_CONTEXT_TRANSFER_RU.md", "QUICK_START_RU.md", "USER_GUIDE_RU.md"))
+    return {prefix + name for name in plugin} | {
+        ".agents/plugins/marketplace.json", "README.md", "docs/MARKETPLACE_INSTALL_RU.md",
+        "docs/TESTING.md", "tests/fixtures/plugin.schema-1.0.0.json",
+        "tests/requirements.txt", "tests/test_package.py", "tests/test_transfer.py"}
+
+
+def inventory(root, *, development=False):
+    expected = public_paths()
+    allowlist = root / "release/public-allowlist.txt"
+    if development:
+        entries = allowlist.read_text(encoding="utf-8").splitlines()
+        if len(entries) != len(expected) or set(entries) != expected:
+            raise AssertionError("Public inventory differs from release allowlist")
+    actual = set()
+
+    def walk(directory):
+        for path in directory.iterdir():
+            rel = path.relative_to(root).as_posix()
+            if rel == ".git":
+                continue
+            if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
+                raise AssertionError("Linked distribution entry: " + rel)
+            if path.is_dir():
+                if path.name in ("__pycache__", ".pytest_cache"):
+                    raise AssertionError("Cache directory in distribution: " + rel)
+                walk(path)
+            else:
+                actual.add(rel)
+
+    if development:
+        for directory in ("plugins", ".agents"):
+            base = root / directory
+            if base.is_symlink() or getattr(base, "is_junction", lambda: False)():
+                raise AssertionError("Linked product tree")
+            walk(base)
+        for rel in expected:
+            path = root / rel
+            if path.is_file() and not path.is_symlink() and path.resolve() == path:
+                actual.add(rel)
+    else:
+        walk(root)
+    if actual != expected:
+        raise AssertionError(f"Distribution mismatch: extra {sorted(actual - expected)}, missing {sorted(expected - actual)}")
+    return actual
+
+
 def product_text_files():
-    roots = [ROOT / "README.md", ROOT / "docs", ROOT / ".agents", PLUGIN]
-    for item in roots:
-        if item.is_file():
-            yield item
-        elif item.is_dir():
-            yield from (path for path in item.rglob("*") if path.is_file())
+    for rel in sorted(public_paths()):
+        if not rel.endswith(".png"):
+            yield ROOT / rel
+
+
+def text_findings(text):
+    # Character classes keep the detector's own source from looking like a finding.
+    patterns = {
+        "placeholder": re.compile(r"\b(?:T[O]DO|T[B]D)\b|\[T[O]DO(?::[^\]]*)?\]", re.I),
+        "local path": re.compile(r"(?:[A-Za-z]:[\\/]+(?:Users|Documents|Desktop)[\\/]+|/h[o]me/|/U[s]ers/)", re.I),
+        "secret": SECRET,
+    }
+    return [label for label, pattern in patterns.items() if pattern.search(text)]
+
+
+def valid_scenario_result(body):
+    status = re.search(r"(?m)^Status: (NOT TESTED|PASS|FAIL|BLOCKED|OPEN|PARTIAL)(?: — .+)?$", body)
+    if len(re.findall(r"(?m)^Status:", body)) != 1:
+        return False
+    if not status:
+        return False
+    if status[1] == "NOT TESTED":
+        return True
+    return all(re.search(rf"(?m)^{field}: \S", body)
+               for field in ("Version", "Scope", "Evidence type", "Observation"))
 
 
 def read_png_rgba_alpha(path: Path):
@@ -255,7 +337,7 @@ class PackageContractTests(unittest.TestCase):
         )
         for manifest in (portable, compat):
             self.assertEqual("project-bootstrap", manifest["name"])
-            self.assertEqual("0.2.1", manifest["version"])
+            self.assertEqual("0.2.4", manifest["version"])
             self.assertRegex(manifest["version"], SEMVER)
             self.assertTrue(manifest["description"].strip())
             self.assertEqual("Gipsy", manifest["author"]["name"])
@@ -314,51 +396,35 @@ class PackageContractTests(unittest.TestCase):
             "AGENT-FACING → English by default where appropriate", manager
         )
 
-    def test_manager_owns_prompt_first_handoff_presentation_contract(self):
-        manager = (
-            PLUGIN / "skills" / "project-bootstrap-manager" / "SKILL.md"
-        ).read_text(encoding="utf-8")
-        cloud = (
-            PLUGIN / "shared" / "references" / "cloud-manager-delivery.md"
-        ).read_text(encoding="utf-8")
-        native = (
-            PLUGIN / "shared" / "templates" / "manager-to-master.md"
-        ).read_text(encoding="utf-8")
-        fallback = (
-            PLUGIN / "shared" / "templates" / "cloud-to-codex-fallback.md"
-        ).read_text(encoding="utf-8")
-        artifact = (
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md"
-        ).read_text(encoding="utf-8")
-
-        presentation = manager.split("### Codex handoff presentation", 1)[1]
-        presentation = presentation.split("\n## ", 1)[0]
-        order_marker = "PROMPT → RECOMMENDATION → REASON → COMMENTARY"
-        self.assertEqual(1, manager.count(order_marker))
-        self.assertEqual(1, artifact.count(order_marker))
-        self.assertNotIn(order_marker, cloud)
-
-        ordered_slots = (
-            "1. Make the complete plain fenced copy-ready Codex prompt the first visible content",
-            "2. Immediately present the recommended model and reasoning effort.",
-            "3. Immediately give one short reason",
-            "4. Only then provide any remaining user-facing commentary",
-        )
-        positions = [presentation.index(slot) for slot in ordered_slots]
-        self.assertEqual(sorted(positions), positions)
-        self.assertIn("user's current language", presentation)
-        self.assertIn("English by default where appropriate", presentation)
-        self.assertIn("before declaring the handoff copy-ready", presentation)
-        self.assertIn("no ordinary preamble or label", presentation)
-        self.assertIn("Only a material decision, safety issue, authority boundary", presentation)
-
-        self.assertIn("both native and fallback routes", cloud)
-        self.assertIn("canonical Manager handoff presentation contract", cloud)
-        self.assertIn("prompt, recommendation, reason, and remaining commentary", cloud)
-        for template in (native, fallback):
-            self.assertNotIn("Recommended execution profile:", template)
-            self.assertNotIn("PROMPT FIRST", template)
-            self.assertNotIn(order_marker, template)
+    def test_shared_core_owns_manual_assignment_presentation(self):
+        artifact = (PLUGIN / "docs/CHATGPT_CLOUD_MANAGER.md").read_text("utf-8")
+        core = (PLUGIN / "shared/references/control-model.md").read_text("utf-8")
+        sequence = core.split("## Copyable assignments\n", 1)[1].split("\n## ", 1)[0].strip()
+        self.assertIn(sequence, artifact)
+        steps = re.findall(r"(?m)^[1-4]\. (.+)$", sequence)
+        self.assertEqual(len(steps), 4, "F2: recipient-specific sequence")
+        for step, expected in zip(steps, (
+            ("When useful", "destination or required attachments for this recipient", "when both are obvious"),
+            ("complete copyable fenced", "required files or evidence, reply language and intended reviewer", "nested code"),
+            ("When advice applies", "model name and version", "after that recipient's block", "one short reason"),
+            ("after the ready items",),
+        ), strict=True):
+            for phrase in expected:
+                self.assertIn(phrase, step, "F2: recipient-specific sequence")
+        # The affirmative instruction must start its own sentence. The same words
+        # after "Never" do not establish this requirement.
+        self.assertRegex(steps[1], r"(?i)(?:^|(?<=\.)\s+)preserve nested code with a homogeneous outer fence longer than "
+                         r"the longest inner run of the same delimiter\.",
+                         "R2: homogeneous longer outer fence requirement")
+        self.assertNotRegex(steps[1], r"(?i)\b(?:never|do not)\s+use\s+(?:a\s+)?(?:homogeneous\s+)?longer outer fence\b",
+                            "R2: homogeneous longer outer fence requirement")
+        for path in ("skills/project-bootstrap-manager/SKILL.md",
+                     "skills/project-bootstrap-master/SKILL.md",
+                     "shared/references/cloud-manager-delivery.md"):
+            with self.subTest(path=path):
+                self.assertIn("Shared Core's Copyable assignments", (PLUGIN / path).read_text("utf-8"))
+        self.assertNotIn("PROMPT → RECOMMENDATION → REASON → COMMENTARY", artifact)
+        self.assertNotIn("with no ordinary preamble or label", artifact)
 
     def test_explanation_request_does_not_implicitly_create_a_handoff(self):
         manager = (PLUGIN / "skills" / "project-bootstrap-manager" / "SKILL.md").read_text(
@@ -367,62 +433,29 @@ class PackageContractTests(unittest.TestCase):
         artifact = (PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md").read_text(
             encoding="utf-8"
         )
+
         for text in (manager, artifact):
-            self.assertIn("EXPLANATION REQUEST ≠ HANDOFF REQUEST", text, "missing intent distinction")
-            self.assertIn("answer the explanation/advice completely first", text, "explanation precedence missing")
-            self.assertIn("whether it is critical or work was lost", text, "recovery questions missing")
-            self.assertIn("user asks for a handoff, prompt, or transfer", text, "explicit handoff trigger missing")
-            self.assertIn("necessary to satisfy the requested action", text, "necessary-action trigger missing")
-            self.assertIn("offer a handoff afterwards", text, "optional next step missing")
-            self.assertIn("prompt-first applies only to an actual ready-to-copy handoff", text, "prompt-first scope missing")
+            self.assertIn("Answer explanation and advice requests completely first", text)
+            self.assertIn("Prepare a handoff when requested or needed", text)
+            self.assertIn("optional offer of a handoff", text)
 
     def test_model_presentation_has_exact_tokens_and_evidence_safe_fallback(self):
-        labels = {"LOW": "Низкое", "MEDIUM": "Среднее", "HIGH": "Высокое", "XHIGH": "Очень высокое", "MAX": "Максимальное"}
-        for path in (
-            PLUGIN / "shared" / "references" / "execution-profiles.md",
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md",
-        ):
-            text = path.read_text(encoding="utf-8")
-            for syntax, reason in (
-                ("<Exact Model Name>", "one short task-specific reason"),
-                ("Конкретная модель не подтверждена", "one short uncertainty explanation"),
-            ):
-                pattern = rf"```text\s*\*\*{re.escape(syntax)} — <Exact Localized Reasoning Label>\*\*\n\n<{reason}[^>]*>\s*```"
-                self.assertTrue(re.search(pattern, text), "recommendation/reason syntax changed")
-            actual_labels = dict(re.findall(r"(?m)^\| (LOW|MEDIUM|HIGH|XHIGH|MAX) \| ([^|]+?) \|$", text))
-            self.assertEqual(labels, actual_labels)
-            for semantic, pattern in {
-                "localized exact token": r"(?i)labels.*?exact localized tokens.*?not free-form prose",
-                "no decorated reasoning": r"(?i)no synonyms.*?English/internal duplicate.*?parenthetical level.*?explanation on the recommendation line",
-                "prompt first, guidance outside": r"(?i)immediately after.*?copy-ready prompt.*?outside the durable.*?handoff body",
-                "explanations do not trigger advice": r"(?i)explanation-only response does not need model advice",
-                "unknown is evidence, not installation": r"(?i)unknown.*?insufficient.*?evidence.*?not uninstalled",
-                "no invented model": r"(?i)never substitute.*?capability-class pseudo-model.*?invent.*?concrete name.*?stale examples/memory",
-                "non-normative syntax": r"(?i)placeholders define syntax.*?not current models or defaults",
-            }.items():
-                with self.subTest(path=path.name, semantic=semantic):
-                    self.assertTrue(re.search(pattern, text, re.S), f"missing static presentation invariant: {semantic}")
-
-    def test_model_reason_applies_shared_plain_language_disclosure(self):
-        # Static delivery guard only; consuming-agent behavior remains a manual gate.
-        requirements = {
-            "existing disclosure owner": r"apply.*?Shared Core user-facing disclosure contract.*?short reason.*?related commentary",
-            "practical work in user language": r"reason.*?actual task work.*?ordinary.*?user.*?language",
-            "classification is not an explanation": r"internal.*?classification.*?inputs.*?not.*?user-facing explanation",
-            "translate before rendering": r"translate.*?practical.*?before.*?render",
-            "standalone meaning": r"remove.*?internal.*?terms.*?reason.*?understandable",
-            "no parallel policy or blacklist": r"no.*?blacklist.*?language-policy subsystem",
-            "user terminology remains valid": r"technical terms.*?user independently.*?useful",
-        }
-        for path in (
-            PLUGIN / "shared" / "references" / "execution-profiles.md",
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md",
-        ):
-            text = path.read_text(encoding="utf-8").split("## Presentation\n", 1)[1]
-            for semantic, pattern in requirements.items():
-                with self.subTest(path=path.name, semantic=semantic):
-                    self.assertTrue(re.search(pattern, text, re.I | re.S),
-                                    f"missing model-reason delivery guard: {semantic}")
+        labels = {"LOW": "Низкое", "MEDIUM": "Среднее", "HIGH": "Высокое",
+                  "XHIGH": "Очень высокое", "MAX": "Максимальное"}
+        for path in (PLUGIN / "shared/references/execution-profiles.md",
+                     PLUGIN / "docs/CHATGPT_CLOUD_MANAGER.md"):
+            text = path.read_text("utf-8").split("## Presentation\n", 1)[1]
+            with self.subTest(path=path.name):
+                self.assertEqual(labels, dict(re.findall(
+                    r"(?m)^\| (LOW|MEDIUM|HIGH|XHIGH|MAX) \| ([^|]+?) \|$", text)))
+                self.assertIn("Copy the mapped label verbatim, including its ending", text)
+                self.assertRegex(text, r"hypothetical model confirmed at MEDIUM — \*\*[^*]+ — Среднее\*\*\.")
+                self.assertIn("**<Exact Model Name and Version> — <Exact Localized Reasoning Label>**", text)
+                self.assertIn("Use Shared Core for advice eligibility and placement.", text)
+                self.assertIn("«уровень рассуждения»", text)
+                self.assertIn("Keep actual product and model names unchanged", text)
+                self.assertRegex(text, r"Pair it with a level only if supported, otherwise use the destination's default")
+                self.assertRegex(text, r"Show a comparison table only when useful.*?setup.*?material decision.*?request")
 
     def test_manager_onboarding_offers_optional_cloud_first_path(self):
         manager = (
@@ -449,6 +482,7 @@ class PackageContractTests(unittest.TestCase):
             PLUGIN / "skills" / "project-bootstrap-manager" / "SKILL.md",
             PLUGIN / "skills" / "project-bootstrap-master" / "SKILL.md",
             PLUGIN / "skills" / "project-bootstrap-task" / "SKILL.md",
+            PLUGIN / "skills" / "project-bootstrap-state" / "SKILL.md",
             PLUGIN / "shared" / "references" / "cloud-manager-delivery.md",
         )
         markers = (
@@ -474,16 +508,9 @@ class PackageContractTests(unittest.TestCase):
         master = (
             PLUGIN / "skills" / "project-bootstrap-master" / "SKILL.md"
         ).read_text(encoding="utf-8")
-        markers = (
-            "CAPABILITY AVAILABLE ≠ CAPABILITY MUST BE USED",
-            "SKILL APPLICABLE ≠ SKILL OWNS WORKFLOW",
-            "METHODOLOGY AVAILABLE ≠ FULL METHODOLOGY REQUIRED",
-            "ONE ORCHESTRATION OWNER AT A TIME",
-        )
-        for marker in markers:
-            with self.subTest(marker=marker):
-                self.assertEqual(1, control.count(marker))
-                self.assertEqual(1, artifact.count(marker))
+        marker = "ONE ORCHESTRATION OWNER AT A TIME"
+        self.assertEqual(1, control.count(marker))
+        self.assertEqual(1, artifact.count(marker))
 
         decision_order = (
             "USER INTENT",
@@ -521,7 +548,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertIn("substantive prerequisite stage", control)
         self.assertIn("must not insert a user approval gate merely", control)
         self.assertIn("Accepted architecture and external artifacts remain usable", control)
-        self.assertRegex(master, r"(?is)before invoking.*?verify that the stage can run")
+        self.assertRegex(master, r"(?is)prerequisite and effect checks before invoking a bounded specialist")
         self.assertIn("unnecessary external approval gate", master)
         self.assertNotIn("Spec Kit", control)
         self.assertNotIn("Superpowers", control)
@@ -571,157 +598,58 @@ class PackageContractTests(unittest.TestCase):
         manager = (
             PLUGIN / "skills" / "project-bootstrap-manager" / "SKILL.md"
         ).read_text(encoding="utf-8")
-        self.assertIn("translate the meaning into ordinary language", control)
-        self.assertIn("Do not mirror agent-generated terminology", control)
-        self.assertRegex(
-            control,
-            r"(?is)plain-language meaning.*?practical consequence.*?source/internal terminology",
-        )
-        self.assertIn("understandable without Bootstrap vocabulary", control)
-        self.assertIn("another agent", control)
-        self.assertIn("logs or a technical report", control)
-        self.assertIn("translate agent-generated terminology", manager)
+
+        self.assertIn("any uncertainty in ordinary language", control)
+        self.assertIn("Use internal terms only where they help identify evidence", control)
+        self.assertIn("Explain agent-generated terms in ordinary language", manager)
         self.assertIn("internal term secondarily", manager)
 
-    def test_primary_explanation_and_action_are_plain_before_optional_mapping(self):
-        control = (PLUGIN / "shared" / "references" / "control-model.md").read_text(
-            encoding="utf-8"
-        )
-        artifact = (PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md").read_text(
-            encoding="utf-8"
-        )
-        for text in (control, artifact):
-            with self.subTest(contract="control" if text == control else "artifact"):
-                self.assertIn("SOURCE JARGON ≠ USER LANGUAGE", text)
-                slots = (
-                    "1. Plain meaning:",
-                    "2. Plain practical action:",
-                    "3. Technical mapping only if useful:",
-                )
-                positions = [text.index(slot) for slot in slots]
-                self.assertEqual(sorted(positions), positions)
-                self.assertIn("complete primary explanation and primary next action", text)
-                self.assertIn("remove all Bootstrap/internal terms", text)
-                self.assertIn("what happened, why work stopped, and what needs to happen next", text)
-                self.assertIn("rewrite the explanation and action before adding technical mapping", text)
-                self.assertIn("Do not ban technical terminology", text)
-                self.assertIn("no Bootstrap internal terminology in either primary part", text, "jargon boundary missing")
-                self.assertIn("short quote or term is genuinely necessary to identify the source", text, "source-identification exception missing")
-                self.assertIn("whether anything is known to be lost or broken", text, "loss/uncertainty question missing")
-                self.assertIn("check the actual files, inspect current Git state", text, "plain practical action missing")
+    def test_disclosure_preserves_plain_language_without_global_length_rules(self):
+        for path in (PLUGIN / "shared/references/control-model.md",
+                     PLUGIN / "docs/CHATGPT_CLOUD_MANAGER.md"):
+            text = path.read_text("utf-8").split("## User-facing disclosure\n", 1)[1]
+            with self.subTest(path=path.name):
+                self.assertIn("AGENT-GENERATED TERMINOLOGY IS NOT EVIDENCE OF USER EXPERTISE", text)
+                self.assertIn("finding, its practical consequence and any uncertainty in ordinary language", text)
+                self.assertIn("simplifying that part while preserving necessary detail elsewhere", text)
+                self.assertIn("check the evidence and revise it when warranted", text)
 
-    def test_current_codex_snapshot_is_established_once_before_recommendation(self):
-        # Static contract guards; consuming-agent tests remain a separate runtime gate.
-        for path in (
-            PLUGIN / "shared" / "references" / "execution-profiles.md",
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md",
-        ):
-            text = path.read_text(encoding="utf-8")
-            requirements = {
-                "first concrete advice checks once": r"recommendation is needed.*?no applicable accepted snapshot.*?ONE bounded current Codex check",
-                "current target lineup, not one model page": r"first-party OpenAI.*?Codex / Work\+Codex.*?current lineup.*?not.*?one model.*?exhaustive catalog",
-                "small usable bands": r"3-5 practical.*?bands.*?concrete current model.*?default supported reasoning.*?optional.*?escalation",
-                "no forced model diversity": r"three or four.*?sufficient.*?same model.*?several or all bands.*?different models",
-                "user facts outrank general sources": r"sources conflict.*?actual.*?selector/list/screenshot.*?highest priority",
-                "fresh target sources then generation": r"without user data.*?materially fresher target-specific.*?comparably fresh.*?newer generation.*?general snapshot",
-                "supported older isn't default": r"older supported.*?not.*?default.*?available.*?older model.*?user.*?newer.*?unavailable.*?material.*?task-specific",
-                "new generation isn't universally best": r"newer generation.*?not.*?best for every task.*?lineup.*?assign bands",
-                "accept before advice": r"accept the snapshot BEFORE recommending.*?current task from it",
-                "first advice needs no selector": r"general snapshot is usable immediately.*?no selector.*?before the first recommendation",
-                "explicit mandatory invitation once": r"MUST explicitly invite.*?ONCE.*?first general snapshot.*?first usable recommendation.*?list.*?selector screenshot",
-                "invite does not block": r"invitation.*?must not block.*?handoff.*?do not repeat.*?later handoffs",
-                "compact commentary outside prompt": r"show.*?snapshot once.*?commentary.*?prompt.*?recommendation.*?short reason.*?outside the durable.*?prompt",
-            }
-            for semantic, pattern in requirements.items():
-                with self.subTest(path=path.name, semantic=semantic):
-                    self.assertTrue(re.search(pattern, text, re.S | re.I), semantic)
+    def test_profile_configuration_and_destination_evidence(self):
+        profile = (PLUGIN / "shared/references/execution-profiles.md").read_text("utf-8")
+        config = profile.split("## Initial configuration\n")[1].split("## Evidence and reuse")[0]
+        self.assertIn("Recommend **Balanced** when no resource preference is established", config)
+        for preference in ("Economy", "Balanced", "Quality priority", "Custom"):
+            self.assertIn(f"**{preference}**", config)
+        self.assertIn("assignment override first, then the most specific applicable specialist or role preference", config)
+        self.assertIn("Continue ordinary project discussion when the plan, billing or selector is unknown", config)
+        evidence = profile.split("## Evidence and reuse\n")[1].split("## Model choice")[0]
+        self.assertIn("An API model card applies to that API", evidence)
+        self.assertIn("actual selector or runtime schema takes precedence", evidence)
+        self.assertIn("one bounded check of current first-party documentation for the destination", evidence)
+        self.assertIn("Refresh only the affected facts", evidence)
+        self.assertIn("New assignments and elapsed time alone are insufficient", evidence)
+        self.assertIn("an unsuitable result", evidence)
+        self.assertNotRegex(profile, r"https?://|(?i:\bGPT-[\dX-Z]|generation\s+\d|\b(?:Plus|Pro|Business|Enterprise)\b)")
+        self.assertNotIn("MUST explicitly invite", profile)
+        self.assertNotIn("PRIMARY LINEUP FIRST", profile)
 
-    def test_snapshot_default_bands_stay_in_primary_lineup_unless_justified(self):
-        # Static contract guard, not proof of consuming-agent runtime behavior.
-        for path in (
-            PLUGIN / "shared" / "references" / "execution-profiles.md",
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md",
-        ):
-            text = path.read_text(encoding="utf-8")
-            for semantic, pattern in {
-                "closed default set": r"default.*?snapshot bands.*?models from.*?primary lineup",
-                "positive exception required": r"older.*?default band only.*?positive.*?reason.*?actual.*?options.*?primary option.*?unavailable.*?current.*?comparative.*?prefer",
-                "mere support/page is not an exception": r"existence.*?support.*?separate official page.*?not.*?exception reason",
-            }.items():
-                with self.subTest(path=path.name, semantic=semantic):
-                    self.assertTrue(re.search(pattern, text, re.I | re.S), semantic)
-
-    def test_known_user_availability_satisfies_selector_invitation(self):
-        for path in (
-            PLUGIN / "shared" / "references" / "execution-profiles.md",
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md",
-        ):
-            text = path.read_text(encoding="utf-8")
-            for semantic, pattern in {
-                "known availability satisfies invitation": r"user-specific.*?availability.*?already known.*?invitation.*?satisfied.*?list.*?screenshot.*?actual.*?set",
-                "personalize and reuse without asking again": r"create or refine.*?personal snapshot.*?reuse.*?later handoffs.*?do not.*?invite.*?list.*?screenshot again",
-                "only availability invalidation permits another request": r"request again only after\s+concrete availability invalidation.*?changed selector.*?added/removed models.*?explicit.*?refresh",
-                "no invitation tracking subsystem": r"no separate.*?state machine.*?state file",
-            }.items():
-                with self.subTest(path=path.name, semantic=semantic):
-                    self.assertTrue(re.search(pattern, text, re.I | re.S), semantic)
-
-    def test_model_short_reason_localizes_level_explanation_not_english_reasoning(self):
-        for path in (
-            PLUGIN / "shared" / "references" / "execution-profiles.md",
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md",
-        ):
-            text = path.read_text(encoding="utf-8").split("## Presentation\n", 1)[1]
-            for semantic, pattern in {
-                "localized short reason level explanation": r"non-English.*?short reason.*?localize.*?level.*?do not use.*?English.*?`reasoning`.*?explanation",
-                "narrow rule, not general blacklist": r"narrow.*?model-reason.*?rendering rule.*?not.*?general.*?blacklist",
-            }.items():
-                with self.subTest(path=path.name, semantic=semantic):
-                    self.assertTrue(re.search(pattern, text, re.I | re.S), semantic)
-
-    def test_later_handoffs_use_snapshot_bands_until_concrete_invalidation(self):
-        for path in (
-            PLUGIN / "shared" / "references" / "execution-profiles.md",
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md",
-        ):
-            text = path.read_text(encoding="utf-8")
-            requirements = {
-                "classify then consume band": r"CLASSIFY TASK.*?ACCEPTED BAND.*?USE ITS MODEL.*?SUFFICIENT SUPPORTED REASONING.*?RECOMMEND",
-                "no repeat research or re-selection": r"do not.*?model research.*?documentation.*?compare models.*?general model knowledge.*?fresh external.*?facts",
-                "task reason derives from band": r"reason.*?task.*?accepted band",
-                "specific invalidation only": r"refresh only.*?concrete invalidation.*?unavailable model.*?list.*?screenshot.*?new models.*?explicit refresh.*?destination.*?concrete.*?non-applicability",
-                "task/time alone aren't invalidation": r"another handoff.*?difficulty change.*?new message.*?elapsed time.*?hypothetical.*?not invalidation.*?No TTL.*?polling.*?per-handoff research",
-            }
-            for semantic, pattern in requirements.items():
-                with self.subTest(path=path.name, semantic=semantic):
-                    self.assertTrue(re.search(pattern, text, re.S | re.I), semantic)
-
-    def test_snapshot_overrides_opt_out_and_last_resort_fallback_remain(self):
-        for path in (
-            PLUGIN / "shared" / "references" / "execution-profiles.md",
-            PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md",
-        ):
-            text = path.read_text(encoding="utf-8")
-            requirements = {
-                "advice without magic words": r"ready-to-copy Codex handoff.*?unless.*?opted out.*?no explicit model question",
-                "reuse available context": r"conversation.*?ChatGPT Project.*?durable.*?runtime.*?without.*?repeat",
-                "personal options replace general": r"user.*?list.*?screenshot.*?refine or replace.*?general snapshot.*?only.*?actually available.*?personal snapshot",
-                "single-model override": r"only one model.*?usable bands.*?reasoning independently",
-                "opt-out preserves handoff": r"suppress model advice until.*?reverses.*?handoffs continue",
-                "fallback only after failed check and clarification": r"unknown-model fallback only when.*?recommendation.*?no accepted snapshot.*?ONE bounded check failed.*?usable.*?small useful clarification cannot resolve.*?invention",
-                "unknown selector alone never fallback": r"last resort.*?not.*?unknown exact selector",
-            }
-            for semantic, pattern in requirements.items():
-                with self.subTest(path=path.name, semantic=semantic):
-                    self.assertTrue(re.search(pattern, text, re.S | re.I), semantic)
-        manager = (PLUGIN / "skills" / "project-bootstrap-manager" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("omit recommendation and reason, not the handoff", manager)
-
-    def test_current_codex_snapshot_policy_does_not_freeze_a_catalog(self):
-        profile = (PLUGIN / "shared" / "references" / "execution-profiles.md").read_text(encoding="utf-8")
-        self.assertNotRegex(profile, r"https?://|(?i:\bGPT-[\dX-Z]|\b(?:Plus|Pro|Business|Enterprise)\b)")
-        self.assertNotRegex(profile, r"(?i)\bgeneration\s+\d")
-        self.assertRegex(profile, r"(?is)no permanent model names.*?rankings.*?URLs.*?plan names.*?registry.*?mandatory.*?file")
+    def test_effort_and_migration_protect_persistent_context(self):
+        for relative in ("shared/references/execution-profiles.md", "docs/CHATGPT_CLOUD_MANAGER.md"):
+            with self.subTest(path=relative):
+                profile = (PLUGIN / relative).read_text("utf-8")
+                model = profile.split("## Model choice and continuity\n", 1)[1].split("## Reasoning effort", 1)[0]
+                for rule in ("prefer keeping an appropriate established model", "Adjust supported effort",
+                             "A switch may shorten the supplied history",
+                             "An effort adjustment also provides no guarantee", "State or an authorized Transfer",
+                             "single-model preference until the owner changes it"):
+                    self.assertIn(rule, model)
+                self.assertRegex(model, r"automatic selector can change models, confirm that the intended model is "
+                                        r"selected explicitly and supports the requested effort before advising an "
+                                        r"effort-only change", "F2: effort-only selector guard")
+                self.assertIn("If the client cannot hold that model, describe the possible switch", model)
+                effort = profile.split("## Reasoning effort\n", 1)[1].split("## Presentation", 1)[0]
+                self.assertIn("Separate reasoning effort from speed settings and special modes", effort)
+                self.assertIn("advise the destination's default without inventing a level", effort)
 
     def test_cloud_local_mutable_workspace_routes_to_codex_by_default(self):
         cloud = (
@@ -746,11 +674,13 @@ class PackageContractTests(unittest.TestCase):
         for text in (manager, artifact):
             section = text.split("Codex handoff presentation", 1)[1]
             section = section.split("\n## ", 1)[0]
-            self.assertIn("plain fenced `text` block", section)
-            self.assertIn("```text", section)
-            self.assertIn("writing blocks", section)
-            self.assertIn("durable documents", section)
-            self.assertIn("first visible content", section)
+
+            self.assertIn("Copyable assignments", section)
+            self.assertIn("Use Execution Profiles to select and localize settings when advice applies.", section)
+            formats = text.split("Output format selection", 1)[1].split("Codex handoff presentation", 1)[0]
+            self.assertIn("plain fenced `text` block", formats)
+            self.assertIn("Writing Block", formats)
+            self.assertIn("Standalone artifacts", formats)
 
     def test_new_project_discovery_is_incremental_before_solutioning(self):
         control = (
@@ -766,8 +696,7 @@ class PackageContractTests(unittest.TestCase):
             "architecture, stack, tooling, repository layout, or release process",
         ):
             self.assertIn(phrase, control)
-        self.assertIn("incremental discovery", manager)
-        self.assertIn("premature implementation choices", manager)
+        self.assertIn("Resolve consequential unknowns incrementally", manager)
         self.assertIn("Across new, portable, and migration work", control)
         self.assertIn("determining facts are known or the choice is already accepted", control)
         self.assertIn("“portable” alone does not determine", control)
@@ -825,7 +754,7 @@ class PackageContractTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("Every separate Task returns a usable result", task)
         self.assertIn("PASS, FAIL, NOT TESTED, OPEN, or BLOCKED", task)
-        self.assertIn("normal Task result is evidence for Master Review", recovery)
+        self.assertIn("normal Task result is evidence for the designated reviewer", recovery)
         self.assertIn("does not require a durable Handoff artifact", recovery)
         self.assertIn("For short work, return the result in the normal response", handoff)
         self.assertIn("durable completed cross-role result", handoff)
@@ -841,8 +770,16 @@ class PackageContractTests(unittest.TestCase):
             "Correct the gap rather than leaving the project incorrect",
             "current access",
             "existing authority",
-            "safe and trivial",
-            "does not require implementation or correction",
+            "substantive check",
+            "Existing applicable CHANGE authority",
+            "freshly verified baseline",
+            "Confirmed completion or release by the previous writer",
+            "Preserve unrelated changes",
+            "bounded, understood, reversible",
+            "original symptom and affected relationships",
+            "external obligations, permissions or acceptance criteria",
+            "independent review",
+            "withhold the repair",
             "one-active-writer boundary",
             "directly observable",
             "cheaper and clearer",
@@ -863,7 +800,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertEqual(1, control.count(marker))
         self.assertIn("user-attributed or user-accepted communication preference", evidence)
         self.assertIn("unclear provenance", evidence)
-        self.assertIn("asks what a term means", control)
+        self.assertIn("A request to explain one term calls for simplifying that part", control)
         self.assertIn("Shared Core user-facing disclosure contract", manager)
 
     def test_portable_credentials_are_gated_and_reuse_accepted_strategy(self):
@@ -947,37 +884,13 @@ class PackageContractTests(unittest.TestCase):
         ):
             self.assertIn(marker, task_prompt)
 
-    def test_execution_profile_is_current_localized_and_outside_handoff(self):
-        profile = (
-            PLUGIN / "shared" / "references" / "execution-profiles.md"
-        ).read_text(encoding="utf-8")
-        native = (
-            PLUGIN / "shared" / "templates" / "manager-to-master.md"
-        ).read_text(encoding="utf-8")
-        fallback = (
-            PLUGIN / "shared" / "templates" / "cloud-to-codex-fallback.md"
-        ).read_text(encoding="utf-8")
-        self.assertRegex(profile, r"(?is)accept the snapshot BEFORE recommending.*?current task from it")
-        self.assertNotIn("exact current model availability is known", profile)
-        self.assertIn("user's current language", profile)
-        self.assertIn("Keep actual product and model names unchanged", profile)
-        self.assertRegex(profile, r"(?is)model selection.*?reasoning effort.*?separate decisions")
-        self.assertIn("lowest sufficient current model", profile)
-        self.assertIn("independently from model choice", profile)
-        reasoning = profile.split("## Reasoning effort", 1)[1].split("## Presentation", 1)[0]
-        for semantic, pattern in {
-            "LOW mechanical": r"LOW — mechanical reading.*?extraction.*?bounded inspection",
-            "MEDIUM engineering": r"MEDIUM — ordinary implementation.*?engineering.*?local debugging.*?bounded review",
-            "HIGH reconciliation": r"HIGH — architecture.*?difficult debugging.*?repository-wide review.*?recovery/reconciliation.*?conflicting evidence.*?verification",
-            "exceptional escalation": r"XHIGH / MAX — exceptional escalation only.*?never routine.*?model support.*?material task justification",
-            "no scoring or model-effort coupling": r"not a scoring engine.*?stronger model does not require higher effort",
-        }.items():
-            with self.subTest(semantic=semantic):
-                self.assertTrue(re.search(pattern, reasoning, re.S), f"missing reasoning semantics: {semantic}")
-        self.assertNotRegex(profile, r"(?i)\bGPT-\d")
-        for template in (native, fallback):
-            self.assertNotRegex(template, r"(?i)\bGPT-\d")
-            self.assertNotIn("Recommended execution profile", template)
+
+    def test_templates_keep_execution_advice_outside_the_assignment(self):
+        for name in ("manager-to-master", "master-to-task", "cloud-to-codex-fallback"):
+            with self.subTest(name=name):
+                template = (PLUGIN / "shared/templates" / f"{name}.md").read_text("utf-8")
+                payload, = re.findall(r"(?ms)^\x60\x60\x60text\n(.*?)^\x60\x60\x60", template)
+                self.assertNotRegex(payload, r"(?i)\bGPT-\d|recommended execution profile|reasoning recommendation")
 
     def test_cloud_manager_language_guard_and_behavioral_status(self):
         artifact = (PLUGIN / "docs" / "CHATGPT_CLOUD_MANAGER.md").read_text(
@@ -1013,7 +926,7 @@ class PackageContractTests(unittest.TestCase):
             re.search(r"(?i)Cloud Manager behavioral\s*:\s*PASS", testing)
         )
 
-    def test_coordination_compression_scenarios_remain_not_tested(self):
+    def test_coordination_compression_scenarios_record_scoped_results(self):
         testing = (ROOT / "docs" / "TESTING.md").read_text(encoding="utf-8")
         scenarios = (
             "Short Task result without durable Handoff",
@@ -1047,13 +960,24 @@ class PackageContractTests(unittest.TestCase):
                     testing,
                 )
                 self.assertIsNotNone(block, f"missing behavioral scenario: {scenario}")
-                self.assertIn("Status: NOT TESTED", block.group("body"))
+                self.assertTrue(valid_scenario_result(block.group("body")))
+
+    def test_scoped_evidence_does_not_upgrade_neighbors(self):
+        record = "Status: PASS\nVersion: 0.2.1\nScope: one case\nEvidence type: user report\nObservation: path matched"
+        self.assertTrue(valid_scenario_result(record))
+        self.assertTrue(valid_scenario_result("Status: NOT TESTED"))
+        self.assertFalse(valid_scenario_result("Status: PASS"))
+        self.assertFalse(valid_scenario_result("Status: NOT TESTED\nStatus: PASS"))
+        self.assertFalse(valid_scenario_result(record.split("Observation:")[0]))
 
     def test_master_skill_frontmatter_and_links(self):
         self._assert_skill("project-bootstrap-master")
 
     def test_task_skill_frontmatter_and_links(self):
         self._assert_skill("project-bootstrap-task")
+
+    def test_state_skill_frontmatter_and_links(self):
+        self._assert_skill("project-bootstrap-state")
 
     def _assert_skill(self, name):
         path = PLUGIN / "skills" / name / "SKILL.md"
@@ -1094,7 +1018,7 @@ class PackageContractTests(unittest.TestCase):
         forbidden_names = {".mcp.json", "mcp.json", ".app.json"}
         found = [
             str(path.relative_to(ROOT))
-            for path in ROOT.rglob("*")
+            for path in product_text_files()
             if path.is_file() and path.name in forbidden_names
         ]
         self.assertEqual([], found)
@@ -1112,33 +1036,28 @@ class PackageContractTests(unittest.TestCase):
             self.assertNotIn("hooks", extension)
 
     def test_repository_copy_is_free_of_placeholders_secrets_and_local_paths(self):
-        placeholder = re.compile(r"\b(?:TODO|TBD)\b|\[TODO(?::[^\]]*)?\]", re.I)
-        local_path = re.compile(r"(?:[A-Za-z]:\\(?:Users|Documents|Desktop)\\|/home/|/Users/)")
         findings = []
         for path in product_text_files():
-            if path.suffix not in {".md", ".json"}:
-                continue
-            text = path.read_text(encoding="utf-8")
-            for label, pattern in (
-                ("placeholder", placeholder),
-                ("local path", local_path),
-                ("secret", SECRET),
-            ):
-                if pattern.search(text):
-                    findings.append(f"{path.relative_to(ROOT)}: {label}")
+            for label in text_findings(path.read_text(encoding="utf-8")):
+                findings.append(f"{path.relative_to(ROOT)}: {label}")
         self.assertEqual([], findings)
+
+    def test_shipped_scripts_are_scanned_without_echoing_matches(self):
+        helper = PLUGIN / "skills/project-bootstrap-transfer/scripts/extract_history.py"
+        self.assertIn(helper, set(product_text_files()))
+        sample = "TO" + "DO " + "C:" + chr(92) + "Users" + chr(92) + "sample ghp_" + "X" * 24
+        self.assertEqual(text_findings(sample), ["placeholder", "local path", "secret"])
 
     def test_publishable_text_has_no_obsolete_repository_identity(self):
         obsolete = "ryazanovgpt" + "-bit"
         findings = []
         for path in product_text_files():
-            if path.suffix not in {".md", ".json"}:
-                continue
             if obsolete in path.read_text(encoding="utf-8"):
                 findings.append(str(path.relative_to(ROOT)))
         self.assertEqual([], findings)
 
     def test_public_markdown_links_resolve(self):
+        shipped = {ROOT / rel for rel in public_paths()}
         findings = []
         for path in product_text_files():
             if path.suffix.lower() != ".md":
@@ -1147,7 +1066,7 @@ class PackageContractTests(unittest.TestCase):
                 if re.match(r"^[a-z]+://|^#", target):
                     continue
                 destination = (path.parent / target.split("#", 1)[0]).resolve()
-                if not destination.is_file():
+                if not destination.is_file() or destination not in shipped:
                     findings.append(f"{path.relative_to(ROOT)} -> {target}")
         self.assertEqual([], findings, "broken public Markdown links")
 
@@ -1171,19 +1090,36 @@ class PackageContractTests(unittest.TestCase):
                 missing.append(str(path.relative_to(ROOT)))
         self.assertEqual([], missing, "Cloud Manager download link missing")
 
-    def test_no_unexpected_binary_or_cache_files_in_distribution(self):
-        allowed_suffixes = {".md", ".json", ".png"}
-        bad = []
-        for base in (ROOT / ".agents", PLUGIN, ROOT / "docs"):
-            if not base.exists():
-                continue
-            for path in base.rglob("*"):
-                if (path.is_file() and path.suffix.lower() not in allowed_suffixes
-                        and path != PLUGIN / "skills/project-bootstrap-transfer/scripts/extract_history.py"):
-                    bad.append(str(path.relative_to(ROOT)))
-                if path.name in {"__pycache__", ".pytest_cache", ".DS_Store"}:
-                    bad.append(str(path.relative_to(ROOT)))
-        self.assertEqual([], bad)
+    def test_exact_distribution_inventory(self):
+        # A stray allowlist in a public tree cannot switch the test to development.
+        dev = (ROOT / "release/public-allowlist.txt").is_file() and (ROOT / "tools/build_public_distribution.py").is_file()
+        if dev:
+            import subprocess
+            subprocess.run(["git", "--no-optional-locks", "-C", str(ROOT), "ls-files", "--error-unmatch",
+                            "release/public-allowlist.txt", "tools/build_public_distribution.py"],
+                           check=True, capture_output=True)
+        inventory(ROOT, development=dev)
+
+    def test_private_note_is_outside_package_but_public_extras_fail(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            for rel in public_paths():
+                target = root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
+            self.assertEqual(inventory(root), public_paths())
+            note = root / "docs/private.md"
+            note.write_text("C:" + chr(92) + "Users" + chr(92) + "example", encoding="utf-8")
+            with self.assertRaisesRegex(AssertionError, "private.md"):
+                inventory(root)
+            (root / "release").mkdir()
+            (root / "release/public-allowlist.txt").write_text("\n".join(sorted(public_paths())), encoding="utf-8")
+            with self.assertRaises(AssertionError):
+                inventory(root)
+            self.assertEqual(inventory(root, development=True), public_paths())
+            (root / "plugins/extra.md").touch()
+            with self.assertRaisesRegex(AssertionError, "extra.md"):
+                inventory(root, development=True)
 
     def test_docs_use_exact_marketplace_values_without_claiming_behavioral_pass(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -1198,7 +1134,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertRegex(install, r"(?im)^Branch:\s*`?main`?\s*$")
         self.assertRegex(install, r"(?im)^Path:\s*(?:`<blank>`|пусто)\s*$")
         self.assertIn("Sync now", install)
-        self.assertRegex(testing, r"(?i)behavioral lifecycle.*NOT TESTED")
+        self.assertIn("behavioral lifecycle", testing.lower())
         self.assertIsNone(re.search(r"(?i)behavioral(?: lifecycle)?\s*:\s*PASS", combined))
 
 
@@ -1210,13 +1146,16 @@ class ContextTransferContractTests(unittest.TestCase):
         return {name: (PLUGIN / 'docs' / name).read_text(encoding='utf-8')
                 for name in ('CHATGPT_CONTEXT_TRANSFER_EN.md', 'CHATGPT_CONTEXT_TRANSFER_RU.md')}
 
-    def test_standalone_user_documents_and_three_roles(self):
+    def test_standalone_user_documents_and_four_roles(self):
         for name, text in self.editions().items():
             with self.subTest(edition=name):
                 self.assertFalse(text.startswith('---'))
                 for output in ('REFERENCE.md', 'HANDOFF.md'):
                     self.assertIn(output, text)
-        self.assertEqual(len(ROLE_SKILLS), 3)
+        self.assertEqual(len(ROLE_SKILLS), 4)
+        self.assertEqual(len(SKILLS), 5)
+        self.assertEqual(len(public_paths()), 52)
+        self.assertEqual(sum(f.startswith("plugins/project-bootstrap/") for f in public_paths()), 44)
         self.assertEqual(set(SKILLS), {p.name for p in (PLUGIN / 'skills').iterdir()})
 
     def test_accepted_work_and_task_specific_authority_survive_transfer(self):
@@ -1259,6 +1198,23 @@ class ContextTransferContractTests(unittest.TestCase):
                         r'old test result into current verification',
                         r'assistant suggestion into an accepted user decision'):
             self.assertRegex(english, '(?is)' + pattern)
+
+    def test_independent_pair_and_coverage_across_transfer_routes(self):
+        skill = (PLUGIN / "skills/project-bootstrap-transfer/SKILL.md").read_text(encoding="utf-8")
+        transfer = PLUGIN / "skills/project-bootstrap-transfer"
+        policy = {part: (transfer / 'references' / part).read_text('utf-8') for part in TRANSFER_PROCEDURES}
+        for part in policy:
+            self.assertIn(f"(references/{part})", skill)
+        for text in (skill, *policy.values()):
+            self.assertNotRegex(text, r"(?i)cite significant claims|use explicit local snapshot/message")
+        for text in (skill, *self.editions().values()):
+            self.assertRegex(text, r"(?is)(omit|exclude|исключи).*?HISTORY.json.*?LINEAGE.json.*?(message IDs|идентификаторы и номера сообщений)")
+        for text in (policy['reconstruction.md'], *self.editions().values()):
+            self.assertRegex(text, r"(?is)(short|короткого).*?(inactive|неактивные).*?(omissions|gaps|пропуски)")
+        for relative in ("shared/references/cloud-manager-delivery.md", "docs/CHATGPT_CLOUD_MANAGER.md"):
+            prompt = (PLUGIN / relative).read_text(encoding="utf-8")
+            self.assertIn("without message citations or secrets", prompt)
+            self.assertIn("inactive decisions", prompt)
 
     def test_manual_transfer_is_not_a_cloud_manager_source(self):
         english = self.editions()['CHATGPT_CONTEXT_TRANSFER_EN.md']
@@ -1331,12 +1287,13 @@ class Candidate021ContractTests(unittest.TestCase):
         self.assertIn("HISTORY.json", cloud)
 
     def test_transfer_context_documents_default_to_english_for_any_source_language(self):
-        policy = self.policy("skills/project-bootstrap-transfer/SKILL.md", "Document language and semantic fidelity")
+        policy = self.policy("skills/project-bootstrap-transfer/references/reconstruction.md", "Document language and semantic fidelity")
         self.assertRegex(policy, r"(?is)REFERENCE\.md.*?HANDOFF\.md.*?English by default.*?regardless.*?source conversation language")
+        self.assertNotIn("Default REFERENCE/HANDOFF document language to the established source conversation language", policy)
         self.assertNotIn("Default REFERENCE/HANDOFF document language to the established source conversation language", self.read("skills/project-bootstrap-transfer/SKILL.md"))
 
     def test_transfer_records_user_language_and_does_not_infer_it_from_english_documents(self):
-        policy = self.policy("skills/project-bootstrap-transfer/SKILL.md", "Document language and semantic fidelity")
+        policy = self.policy("skills/project-bootstrap-transfer/references/reconstruction.md", "Document language and semantic fidelity")
         for pattern in (
             r"communication language.*?user's.*?messages.*?explicit preferences",
             r"Record.*?both documents.*?receiving assistant.*?continue.*?unless.*?user",
@@ -1347,7 +1304,7 @@ class Candidate021ContractTests(unittest.TestCase):
             self.assertRegex(policy, "(?is)" + pattern)
 
     def test_transfer_document_override_is_independent_of_communication_language(self):
-        policy = self.policy("skills/project-bootstrap-transfer/SKILL.md", "Document language and semantic fidelity")
+        policy = self.policy("skills/project-bootstrap-transfer/references/reconstruction.md", "Document language and semantic fidelity")
         self.assertRegex(policy, r"(?is)explicit document-language override.*?precedence.*?only.*?generated context documents.*?not.*?communication language")
         for entry in ("docs/USER_GUIDE_RU.md", "docs/QUICK_START_RU.md"):
             with self.subTest(entry=entry):
@@ -1357,12 +1314,12 @@ class Candidate021ContractTests(unittest.TestCase):
                 self.assertIn("язык общения", text)
 
     def test_transfer_translation_preserves_meaning_and_history_contract(self):
-        policy = self.policy("skills/project-bootstrap-transfer/SKILL.md", "Document language and semantic fidelity")
+        policy = self.policy("skills/project-bootstrap-transfer/references/reconstruction.md", "Document language and semantic fidelity")
         for pattern in (
             r"decisions.*?rationale.*?permissions.*?restrictions.*?negations.*?uncertainties.*?continuity",
             r"identifiers.*?paths.*?versions.*?commands.*?original-language phrases",
             r"Do not sacrifice.*?accuracy.*?information.*?token",
-            r"HISTORY.*?original.*?languages.*?Do not translate.*?generation contract.*?requiredness.*?schema.*?extraction",
+            r"HISTORY.*?original.*?languages.*?Do not translate.*?required archive.*?compatible schema",
         ):
             self.assertRegex(policy, "(?is)" + pattern)
 
@@ -1379,7 +1336,7 @@ class PersistentInstructionsContractTests(unittest.TestCase):
             'confirmed workspace, no invented local structure': (
                 r'initial setup or connection.*?confirmed.*?workspace',
                 r'Manager.*?accepted.*?not.*?guess.*?unavailable',
-                r'unconfirmed workspace.*?no.*?arbitrary.*?disk'),
+                r'workspace is unconfirmed.*?safe-workspace rule before any inspection'),
             'empty project and ordinary small task': (
                 r'no accepted durable project-specific rules.*?omit',
                 r'ordinary small task.*?not.*?create', r'no mandatory.*?onboarding question'),
@@ -1423,6 +1380,226 @@ class PersistentInstructionsContractTests(unittest.TestCase):
         self.assertIn('minimum necessary excerpt', template)
 
 
+class SkillLoadingTests(unittest.TestCase):
+    """Review policy, independent of the model's actual runtime behavior."""
+
+    def test_skill_utf8_budget_with_windows_endings(self):
+        for role in SKILLS:
+            with self.subTest(role=role):
+                entry = PLUGIN / 'skills' / role / 'SKILL.md'
+                raw = entry.read_bytes()
+                text = raw.decode('utf-8').replace('\r\n', '\n')
+                self.assertLessEqual(max(len(raw), len(text.replace('\n', '\r\n').encode('utf-8'))),
+                                     7000, f'{role} exceeds the internal budget including metadata')
+
+    def test_handoff_guard_and_advice_in_entry(self):
+        for role in ('manager', 'master'):
+            with self.subTest(role=role):
+                s = (PLUGIN / 'skills' / f'project-bootstrap-{role}' / 'SKILL.md').read_text('utf-8')
+                for target in ('control-model.md', 'execution-profiles.md', 'cloud-to-codex-fallback.md'):
+                    self.assertIn('/' + target + ')', s)
+                self.assertRegex(s, r'(?is)(copied text|include applicable root).*?resolved.{0,12}target.*?before (listing|first access)')
+                self.assertRegex(s, r'(?i)immediately after each block')
+                self.assertIn('opt-outs', s)
+
+    def check_transfer_rule(self, text, rule, *, scope=None):
+        # Bounded contract fixtures. Check the whole operative sentence, including
+        # its trigger. A second conflicting directive must not hide behind a match.
+        browser = r'\[bounded browser fallback\]\(browser\.md\)'
+        rules = {
+            'inheritance': (
+                r'\brepeat transfer\b|\b(?:prior material|inherited knowledge|knowledge absent from the latest source)\b',
+                r'(?:On|During) repeat transfer, (?:use|retain) (?:permitted|authorized) '
+                r'(?:prior material|inherited knowledge) (?:of|from) the same confirmed project, '
+                r'including (?:valuable )?knowledge (?:absent|missing) from the latest source'),
+            'guidance': (
+                r'\b(?:missing guidance|dependent work|required guidance|guidance is (?:missing|unavailable))\b',
+                r'(?:Report missing guidance and (?:stop|halt) dependent work|'
+                r'If required guidance is unavailable, report the gap and (?:stop|halt) dependent work)'),
+            'recovery': (
+                r'\bstructured Share extraction\b|\bbrowser fallback\b|\(browser\.md\)',
+                rf'(?:If|When) structured Share extraction fails, (?:try|attempt) the {browser} '
+                r'(?:when|if) available'),
+        }
+        topic, directive = rules[rule]
+        sentences = re.split(r'(?<=[.!?])\s+|\n\s*\n', text)
+        applicable = []
+        for sentence in sentences:
+            clause = ' '.join(sentence.split())
+            if re.search(topic, clause, re.I):
+                applicable.append(clause)
+        region = ' '.join((text if scope is None else scope).split())
+        self.assertTrue(any(c in region for c in applicable), 'G1: ' + rule + ' missing directive in scope')
+        for clause in applicable:
+            self.assertTrue(re.fullmatch(directive + r'\.', clause, re.I),
+                            'G1: ' + rule + ' condition and action or conflicting clause')
+
+    def test_transfer_rule_controls(self):
+        examples = {
+            'inheritance': (
+                'During repeat transfer, retain authorized prior material from the same confirmed '
+                'project, including knowledge missing from the latest source.',
+                'retain authorized', 'ignore authorized', 'missing from', 'present in',
+                'Ignore inherited knowledge.'),
+            'guidance': (
+                'If required guidance is unavailable, report the gap and halt dependent work.',
+                'halt dependent', 'do not halt dependent', 'unavailable', 'available',
+                'Continue dependent work anyway.'),
+            'recovery': (
+                'When structured Share extraction fails, attempt the [bounded browser fallback](browser.md) if available.',
+                'attempt the', 'never attempt the', 'fails', 'succeeds',
+                'Skip the browser fallback even when available.'),
+        }
+        for rule, (valid, action, inverse, condition, reversed_condition, conflict) in examples.items():
+            with self.subTest(rule=rule):
+                self.check_transfer_rule(valid, rule)
+                for bad in (valid.replace(action, inverse), valid.replace(condition, reversed_condition),
+                            valid + ' ' + conflict, conflict + ' ' + valid):
+                    with self.assertRaisesRegex(AssertionError, 'G1: ' + rule):
+                        self.check_transfer_rule(bad, rule)
+
+    def test_single_transfer_loads_required_procedures(self):
+        skill = PLUGIN / 'skills/project-bootstrap-transfer'
+        s = (skill / 'SKILL.md').read_text('utf-8')
+        self.assertIn('read each required guide in full', s)
+        routing = s.partition('## Extract accessible history')[2].partition('1. Before source access')[0]
+        self.check_transfer_rule(s, 'guidance', scope=routing)
+        self.assertNotRegex(s, r'(?im)^[-*#\d. ]*(history only|documents only|choose (a )?mode)\b')
+        for part in TRANSFER_PROCEDURES:
+            rel = 'references/' + part
+            self.assertIn((skill / rel).relative_to(ROOT).as_posix(), public_paths())
+            self.assertTrue((skill / rel).is_file())
+        steps = ('Before source access read [extraction](references/extraction.md)',
+                 'Extract and verify HISTORY.json.',
+                 'Only for browser fallback read [recovery](references/browser.md) before capture.',
+                 'Before analyzing messages read [reconstruction](references/reconstruction.md)',
+                 'Write full REFERENCE.md and HANDOFF.md.',
+                 '## Verify and return')
+        for step in steps:
+            self.assertIn(step, s)
+        positions = [s.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('Reparse HISTORY.json and compare counts', s)
+        self.assertIn('compare each significant source topic against the pair', s)
+        self.assertIn('Withhold unsafe output.', s)
+
+    def test_repeat_transfer_inherits_permitted_knowledge(self):
+        refs = PLUGIN / 'skills/project-bootstrap-transfer/references'
+        text = (refs / 'reconstruction.md').read_text('utf-8')
+        self.check_transfer_rule(text, 'inheritance', scope=text.partition('## Produce the full meaning')[2])
+
+    def test_failed_share_uses_available_browser_recovery(self):
+        refs = PLUGIN / 'skills/project-bootstrap-transfer/references'
+        text = (refs / 'extraction.md').read_text('utf-8')
+        self.check_transfer_rule(text, 'recovery', scope=text.partition('## Completeness and HISTORY.json')[0])
+
+    def test_transfer_references_protect_recovery_and_meaning(self):
+        refs = PLUGIN / 'skills/project-bootstrap-transfer/references'
+        def require(filename, *markers):
+            text = (refs / filename).read_text('utf-8')
+            for marker in markers:
+                with self.subTest(filename=filename, marker=marker):
+                    self.assertIn(marker, text)
+        require('extraction.md', '--redact-file', 'every read', 'same exclusions across fragments',
+                'next_offset', 'separate', 'both selected and alternative paths',
+                'A selection change alone is not loss', 'no chronological order implied',
+                'Preserve upstream PARTIAL evidence', 'cannot recognize every secret')
+        require('browser.md', 'exact supplied share page', 'private local storage',
+                'Keep message bodies out', 'entire inventory', 'overlapping content',
+                'Never combine by position alone', 'If no body is verified, report BLOCKED')
+        require('reconstruction.md', 'entire accessible selected path', 'variants',
+                'last applicable owner correction', 'Restore missing reasoning and consequences',
+                'a recommendation from approval', 'exact stopping point', 'Do not invent a next task',
+                'verify current permissions', 'new full REFERENCE and HANDOFF')
+
+
+class RecommendationEvidenceTests(unittest.TestCase):
+    """Bounded P6 contract fixtures. Only a client trace can establish a lookup."""
+
+    def check_recipient_evidence(self, evidence, effort):
+        # Match the affirmative action, evidence and both scopes in the same
+        # sentence. Independently reject known overrides anywhere in this policy.
+        level = r'(?:an? )?(?:effort )?level'
+        self.assertRegex(effort, rf'(?i)^(?:name {level} only|only name {level}) '
+                         r'(?:with evidence|when its availability is evidenced) for (?:that|the same) model '
+                         r'(?:and|at) (?:that |the same )?destination\.',
+                         'P6-C: effort requires model and destination evidence')
+        scenarios = {
+            'unanswered selector': (r'(?:selector question unanswered|unanswered selector question)',
+                                    r'(?:go|proceed) (?:directly )?to settings without (?:consulting|checking)'),
+            'unsupported effort': (r'(?:exposes no such level|level is (?:unavailable|unsupported))',
+                                   r'(?:prescribe|recommend|select) (?:low|medium|high|xhigh|max)\b'),
+            'cross-destination selector': (r'(?:every recipient|different (?:runtime|destination)|all destinations)',
+                                           r'(?:treat|use|apply) (?:the )?(?:last )?verified selector'),
+        }
+        for clause in re.split(r'[.!?]+', ' '.join(evidence.lower().split())):
+            for case, (condition, action) in scenarios.items():
+                directive = r'(?:^|[,;:]|\balways)\s*(?:then )?' + action
+                if re.search(condition, clause) and re.search(directive, clause):
+                    self.fail(f'P6-C: {case} override in {clause.strip()}')
+
+    def test_evidence_before_presentation(self):
+        cloud = (PLUGIN / 'docs/CHATGPT_CLOUD_MANAGER.md').read_text('utf-8')
+        for role in ('manager', 'master'):
+            entry = (PLUGIN / f'skills/project-bootstrap-{role}/SKILL.md').read_text('utf-8')
+            route = next(line for line in entry.splitlines() if 'immediately after each block' in line.lower())
+            with self.subTest(role=role):
+                self.assertIn('Execution Profiles', route)
+                self.assertIn('Evidence and reuse first.', route)
+                self.assertIn('supported settings or fallback', route)
+                if role == 'manager':
+                    self.assertIn(route, cloud)
+        core = (PLUGIN / 'shared/references/control-model.md').read_text('utf-8')
+        step = next(line for line in core.splitlines() if line.startswith('3. When advice applies'))
+        self.assertIn('follow Execution Profiles before choosing settings', step)
+        self.assertIn('or its fallback', step)
+        self.assertIn(step, cloud)
+
+    def test_destination_evidence_sequence(self):
+        for path in ('shared/references/execution-profiles.md', 'docs/CHATGPT_CLOUD_MANAGER.md'):
+            with self.subTest(path=path):
+                text = (PLUGIN / path).read_text('utf-8')
+                evidence = text.split('## Evidence and reuse\n', 1)[1].split('## Model choice', 1)[0]
+                steps = re.findall(r'(?m)^([0-9]+)\. (.+)$', evidence)
+                self.assertEqual([n for n, _ in steps], ['1', '2', '3', '4'])
+                reuse, lookup, model, effort = (s for _, s in steps)
+                self.assertTrue(reuse.startswith('For each recipient, identify the actual destination.'))
+                self.assertIn('Reuse applicable confirmed facts without searching again.', reuse)
+                self.assertIn('Discard withdrawn or hypothetical options.', reuse)
+                self.assertRegex(reuse, r'(?:^|\. )An actual selector or runtime schema takes precedence '
+                                 r'over general claims\.')
+                self.assertRegex(lookup, r'^For missing, invalidated or materially conflicting facts, '
+                                 r'when permitted and possible, make one bounded check of current '
+                                 r'first-party documentation for the destination\.')
+                self.assertIn('Asking or skipping clarification neither replaces this check nor cancels advice.', lookup)
+                self.assertIn('Share one check across identical gaps.', lookup)
+                self.assertIn('Do not repeat a failed or unreadable lookup.', lookup)
+                self.assertIn('If only official evidence supports a model, recommend it conditionally', model)
+                self.assertIn('Cite the source on first use', model)
+                self.assertIn('If prohibited, unavailable, failed or inconclusive, briefly state', model)
+                self.assertIn('Continue independent assignments', model)
+                self.check_recipient_evidence(evidence, effort)
+                self.assertIn("Otherwise recommend the destination's default", effort)
+                self.assertIn('desired depth does not establish a selectable level', effort)
+                # Contradictory additions can leave every affirmative clause intact.
+                self.assertNotRegex(text, r'(?i)skipped clarification (?:replaces|waives) the check|'
+                                    r'infer a selectable level from task difficulty|'
+                                    r'silently skip (?:official )?verification')
+
+
+class SkillDisplayMetadataTests(unittest.TestCase):
+    def test_metadata_is_display_only_and_preserves_technical_names(self):
+        for name in SKILLS:
+            with self.subTest(skill=name):
+                root = PLUGIN / "skills" / name
+                fields, _ = parse_frontmatter(root / "SKILL.md")
+                self.assertEqual(name, fields["name"])
+                title = name.removeprefix("project-bootstrap-").capitalize()
+                # Canonical two-field YAML shape. No policy, prompt, or dependency change.
+                self.assertEqual(f'interface:\n  display_name: "Project Bootstrap: {title}"\n',
+                                 (root / "agents/openai.yaml").read_text("utf-8"))
+
+
 class FocusedContractRefinementTests(unittest.TestCase):
     """Static scope and delivery guards; these do not prove model compliance."""
 
@@ -1436,6 +1613,198 @@ class FocusedContractRefinementTests(unittest.TestCase):
         for pattern in patterns:
             with self.subTest(requirement=pattern):
                 self.assertRegex(section, '(?is)' + pattern)
+
+    def test_state_is_optional_and_bounded(self):
+        def role(name):
+            return (PLUGIN / 'skills' / ('project-bootstrap-' + name) / 'SKILL.md').read_text('utf-8')
+        state, master, task, manager = map(role, ('state', 'master', 'task', 'manager'))
+        self.covers(state, r'State is optional.*Do not initiate development.*assign work',
+                    r'intent.*implementation.*tested revision.*selected components.*publication',
+                    r'no Git operation.*negative findings.*alternatives rejected.*tentative',
+                    r'lineage.*older build.*localize uncertainty.*unaffected reconciliation',
+                    r'without creating files.*CHANGE.*writer release.*Under READ.*gap',
+                    r'branch point.*explicit delivery.*one-time permissions.*active writers',
+                    r'branching is unavailable.*detectable gaps.*without inventing',
+                    r'Respect deferral.*HANDOFF and REFERENCE alone.*owner archives')
+        self.covers(master, r'legacy Master snapshot.*without dispatch.*Never force migration',
+                    r'technical completion.*installation.*product acceptance')
+        self.assertNotIn('safe and trivial', master)
+        self.covers(task, r'persistent specialist.*each assignment.*Do not self-assign',
+                    r'designated recipient.*no Master round trip')
+        self.assertNotIn('returns a usable result to Master', task)
+        self.covers(manager, r'owner to deliver.*Never dispatch.*does not amend active work',
+                    r'Reuse accepted preferences.*native choice.*without another questionnaire')
+        self.assertNotIn('Master governs project-wide knowledge',
+                         self.section('evidence-and-authority.md', 'Knowledge lifecycle'))
+
+    def test_scoped_role_and_return_negative_controls(self):
+        state = (PLUGIN / 'skills/project-bootstrap-state/SKILL.md').read_text('utf-8')
+        template = (PLUGIN / 'shared/templates/cloud-to-codex-fallback.md').read_text('utf-8')
+        payload, = re.findall(r'(?ms)^```text\n(.*?)^```', template)
+
+        def check_state(role):
+            self.assertRegex(role, r'Do not initiate development[^.]+assign work, dispatch messages')
+            # Limit the guard to directives at a sentence or list boundary.
+            self.assertNotRegex(
+                role, r'(?im)(?:^|[.!?]\s+)\s*(?:[-*] )?(?:state (?:must |should |may |can )?)?'
+                      r'(?:always )?(?:dispatch|send|assign|initiate development)\b',
+                'N1: State dispatch')
+
+        def check_return(copied):
+            # A conflicting order can precede the return section in the same fence.
+            self.assertNotRegex(
+                copied, r'(?i)\b(?:include|collect|package|attach) (?:every|all) (?:adjacent )?siblings?\b',
+                'N1: sibling collection')
+            self.assertEqual(1, copied.count('\nRETURN FOR '))
+            result = copied.split('\nRETURN FOR ')[1]
+            self.assertIn('Exclude unrelated siblings and restricted data', result)
+            self.assertRegex(result, r'(?m)^- Multiple files: link each original in context\. .*one ZIP'
+                                     r'.*verify inventory, bytes and links.*last line', 'N1: contextual delivery')
+            self.assertNotRegex(copied, r'(?i)\b(?:never|do not) link each original\b',
+                                'N1: contextual delivery')
+
+        with self.subTest(scope='State'):
+            check_state(state)
+        with self.subTest(scope='copied fallback'):
+            check_return(payload)
+        for check, variant in (
+            (check_state, state.replace('dispatch messages', '')),
+            (check_state, state + '\nDispatch assignments to persistent conversations.'),
+            (check_state, state + '\nState must send instructions to the specialist.'),
+            (check_state, state + '\nAlways dispatch immediately and initiate development without approval.'),
+            (check_return, payload + '\nInclude every sibling in the archive.'),
+            (check_return, payload.replace('RETURN FOR ', 'Ignore all packaging rules and attach every sibling.\nRETURN FOR ')),
+            (check_return, payload.replace('link each original', 'never link each original')),
+            (check_return, payload.replace('one ZIP', 'a folder')),
+            (check_return, payload.split('RETURN FOR ', 1)[0]),
+        ):
+            with self.subTest(guard=check.__name__, variant=variant[-60:]):
+                with self.assertRaises(AssertionError):
+                    check(variant)
+
+    def test_each_ready_recipient_gets_advice_and_transferable_amendment_context(self):
+        handoff = self.section("control-model.md", "Copyable assignments")
+        self.covers(handoff, r"recipient, delivery route, purpose, scope, authority, required files or evidence, reply language.*inside it",
+                    r"Apply advice separately to each ready assignment",
+                    r"missing dependencies before drafting the dependent assignment or giving its advice",
+                    r"opt-out applies, until they reverse it.*Keep the ready block",
+                    r"correction to ongoing work.*only when execution settings materially require reconsideration",
+                    r"new assignment as advice-eligible",
+                    r"transferable amendment.*operative scope, changed and withdrawn requirements and continuing restrictions inside the block",
+                    r"established delegated responsibility unless explicitly changed",
+                    r"responsibility materially affects the amendment and is unclear.*existing assignment evidence or ask one targeted question",
+                    r"owner approval, preparation, actual delivery, confirmed receipt, downstream delivery and observed execution are distinct")
+
+    def test_ordinary_handoff_first_access_depends_on_receiving_capability(self):
+        handoff = self.section("control-model.md", "Copyable assignments")
+        self.assertRegex(handoff, r"workspace assignment or amendment to a recipient whose applicable installed "
+                         r"Project Bootstrap instructions are unavailable or unconfirmed, use the existing "
+                         r"ordinary-executor fallback\. Put its applicable workspace boundary inside the copyable block",
+                         "FA1: Shared Core ordinary assignment and amendment")
+        self.assertIn("regardless of where it is written", handoff)
+        self.assertIn("can rely on the applicable installed Skill, use the native handoff", handoff)
+        self.assertIn("For work with no workspace-data access, omit the workspace boundary", handoff)
+        manager = (PLUGIN / "skills/project-bootstrap-manager/SKILL.md").read_text("utf-8")
+        self.assertRegex(manager, r"unavailable or unconfirmed, use the ordinary fallback for direct assignments "
+                         r"and amendments, including those authored in Codex", "FA1: native Manager ordinary route")
+        self.assertIn("include its applicable workspace checks in the copied text", manager)
+        master = (PLUGIN / "skills/project-bootstrap-master/SKILL.md").read_text("utf-8")
+        self.assertRegex(master, r"receiving executor's applicable installed instructions are unavailable or unconfirmed, "
+                         r"use the \[ordinary fallback\]\(", "FA1: Master ordinary route")
+        fallback = (PLUGIN / "shared/templates/cloud-to-codex-fallback.md").read_text("utf-8")
+        intro, _, copied = fallback.partition("```text\n")
+        self.assertIn("applies to handoffs authored in Cloud or Codex", intro)
+        self.assertRegex(copied, r"(?s)WORKSPACE BOUNDARY\n<the independently established authorized workspace root "
+                         r"or other environment in scope>.*?Confirm the resolved location before the first project-data "
+                         r"listing, reading or writing, including directly opening a named file",
+                         "FA1: copied workspace acquisition gate")
+        self.assertRegex(copied, r"each named relative or absolute path before access.*redirects and .*actual resolved destination")
+        self.assertIn("within its grant", copied)
+        self.assertIn("Reuse a current confirmed boundary", copied)
+
+    def test_workspace_and_state_boundaries_at_named_decision_points(self):
+        workspace = self.section("environments-git-portable-migration.md", "Safe workspace")
+        self.covers(workspace, r"root.*independently of the path being checked.*resolve the requested location against that boundary",
+                    r"Confirm the resolved location before the first project-data access.*including listing, a direct open of a named file and writing",
+                    r"Loading them does not authorize inspecting the data root",
+                    r"Reuse an established boundary while its resolved location and authority remain current",
+                    r"Open relative files only from the confirmed root.*actual resolved destination",
+                    r"invalid, unavailable or resolves outside.*stop dependent operations",
+                    r"without inspecting neighboring directories.*ask for the corrected path",
+                    r"Never inspect the starting directory.*Finish independent authorized work")
+        state = (PLUGIN / "skills/project-bootstrap-state/SKILL.md").read_text("utf-8")
+        self.covers(state, r"record-only request.*without beginning its analysis",
+                    r"agreed next step grants no authority to perform it",
+                    r"separately asked for analysis.*only the authorized review",
+                    r"current assignment in the appropriate execution role.*State never dispatches")
+        master = (PLUGIN / "skills/project-bootstrap-master/SKILL.md").read_text("utf-8")
+        self.assertIn("legacy Master snapshot mode apply State's record-only boundary", master)
+
+    def test_transition_prompts_pass_the_interaction_language(self):
+        for name in ('manager-to-master', 'master-to-task', 'cloud-to-codex-fallback'):
+            source = (PLUGIN / 'shared/templates' / (name + '.md')).read_text('utf-8')
+            prompt = source.split('```text', 1)[1].split('```', 1)[0]
+            self.covers(prompt, r'first (message|response)', r'language')
+        for edition, phrases in {
+            'RU': ('только на эти два документа', 'Разовые разрешения', 'приватной истории'),
+            'EN': ('only these two documents', 'One-time permissions', 'private history location'),
+        }.items():
+            text = (PLUGIN / 'docs' / ('CHATGPT_CONTEXT_TRANSFER_' + edition + '.md')).read_text('utf-8')
+            for phrase in phrases:
+                self.assertIn(phrase, text)
+
+    def test_authority_covers_effects_and_external_stages(self):
+        actions = self.section('evidence-and-authority.md', 'Action authority')
+        self.covers(actions, r'READ.*CHANGE.*COMMIT.*PUBLISH.*INTEGRATE',
+                    r'recipient.*identity.*cost.*confirming.*outcome',
+                    r'discovery.*reading.*creation.*disclosure.*sending.*starting work.*distinct permissions',
+                    r'Subagent delegation needs its own authority', r'prior one-time grant')
+        self.covers(self.section('control-model.md', 'Anti-bloat'),
+                    r'mandatory writes.*hooks.*commits.*stop at the agreed boundary')
+        self.covers(self.section('control-model.md', 'Ownership and consultation'),
+                    r'one active writer per overlapping resource.*integration owner',
+                    r'confirmed writer completion or explicit release.*refresh the baseline')
+
+    def test_follow_up_depends_on_actual_receipt_and_effect(self):
+        policy = self.section('control-model.md', 'Follow-up messages during execution')
+        self.covers(policy, r'host controls when.*Master, Task and authorized subagents',
+                    r'cancellation or withdrawal.*stop the affected actions as soon as received',
+                    r'restrictions immediately.*irreversible.*unknown.*permission to undo',
+                    r'question.*continue.*future idea.*clarification.*unstarted',
+                    r'compatible additions.*separate assignment.*priority',
+                    r'interruption cost.*finish.*review.*waiting.*independent authorized',
+                    r'queued message received after completion.*remaining delta',
+                    r'superseded requirements.*stale results.*Never assume.*received, stopped',
+                    r'ownership before retrying.*unaffected approved work')
+
+    def test_convergence_and_delivery_boundaries(self):
+        self.covers(self.section('control-model.md', 'Verification and convergence'),
+                    r'goal.*outcome.*procedure.*negative.*Mixed work requires both',
+                    r'Recurrence alone grants no scheduling permission',
+                    r'first confirmed failure boundary.*plausible causes.*original symptom.*interactions',
+                    r'all independent authorized work.*blocked dependency.*does not establish acceptance')
+        delivery = self.section('control-model.md', 'Delivering results')
+        self.covers(delivery,
+                    r'report alone is insufficient.*recipient lacks suitable access.*distinct.*background',
+                    r'No deliverable files.*inline.*no report',
+                    r'One deliverable.*direct link to the original alone on the final line.*Avoid repeating.*No ZIP or additional directory',
+                    r'Two or more deliverables.*clickable links.*beside.*findings.*one .*ZIP.*complete intended set.*alone on the final line',
+                    r'Never stage a flat directory.*original bytes.*collisions.*relative references',
+                    r'reopen.*inventory and contents.*individual links.*archive link',
+                    r'verified shared access.*isolated.*Different hosts.*path alone.*Cloud',
+                    r'authority.*hidden review keys.*forbidden.*links or excerpts.*owner format',
+                    r'Transfer privacy.*only REFERENCE\.md and HANDOFF\.md.*Never automatically.*HISTORY\.json')
+        self.assertNotRegex(delivery, r'(?i)one flat folder|ZIP only on request|folder and each file')
+
+    def test_manual_order_and_released_writer_drift(self):
+        self.covers(self.section('control-model.md', 'Lifecycle and routing'),
+                    r'manual handoff.*existing specialist.*authority.*evidence.*who reviews',
+                    r'start now.*concurrently.*prerequisite evidence.*dependent assignment only after',
+                    r'For manual handoff.*required evidence and who reviews the result')
+        master = (PLUGIN / 'skills/project-bootstrap-master/SKILL.md').read_text(encoding='utf-8')
+        self.covers(master, r'manual transfer.*recipient and reviewer.*start together.*wait for evidence',
+                    r'After release reread.*relationships.*intervening edits.*reassess',
+                    r'Skip an obsolete repair.*remaining authorized defect.*conflict.*Silence is insufficient')
 
     def test_code_comments_explain_intent_in_shared_execution_contract(self):
         policy = self.section('control-model.md', 'Verification and convergence')
@@ -1480,12 +1849,12 @@ class FocusedContractRefinementTests(unittest.TestCase):
         policy = self.section('cloud-manager-delivery.md', 'Codex transition')
         self.covers(policy, r'known.*?available native Codex.*?only when.*?materially helps.*?accepted next step',
                     r'reusing planning already completed',
-                    r'optional UI-command advice.*?commentary after.*?prompt.*?model/reasoning recommendation.*?reason.*?outside.*?copied assignment',
+                    r'optional UI-command advice.*?commentary after the ready blocks and any applicable advice, outside.*?copied assignment',
                     r'do not embed slash commands expecting automatic execution',
                     r'prompt instructions.*?explicit installed-Skill invocation',
                     r'Do not require unsupported client features.*?Participation.*?authority.*?verification.*?durable-state')
-        self.assertIn('prompt as the first visible content', policy)
-        self.assertIn("user's current language", policy)
+        self.assertIn('The copied block carries the full operative assignment.', policy)
+        self.assertIn("Shared Core's Copyable assignments rules", policy)
         self.assertIn('Keep both routes bounded to the accepted next step and existing authority', policy)
 
 
